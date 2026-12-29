@@ -488,9 +488,7 @@ class TransitionController(
             }
 
             val minFade = 500L
-            val guardWindow = 150L
             val leadTimeMs = 50L
-            val playbackSpeed = player.playbackParameters.speed.coerceAtLeast(0.25f)
 
             if (duration < minFade * 2) {
                 abortSchedule(generation, "Track too short for crossfade (duration=$duration).")
@@ -551,27 +549,6 @@ class TransitionController(
                 shuffleIndices = shuffleIndices
             )
 
-            if (transitionPoint <= player.currentPosition) {
-                val remaining = duration - player.currentPosition
-                val adjustedDuration = (remaining - guardWindow).coerceAtLeast(minFade)
-                if (remaining > guardWindow + minFade / 2) {
-                    if (isLatestSchedule(generation, expectedMediaId, player) && canSchedule(player)) {
-                        Log.w(TAG, "Already past transition point! Triggering immediately.")
-                        setState(TransitionState.TRANSITIONING)
-                        engine.performTransition(resolvedSettings.copy(durationMs = adjustedDuration.toInt()))
-                        watchForTransitionCompletion(generation)
-                    } else {
-                        abortSchedule(generation, "Skipping immediate trigger for stale/inactive schedule.")
-                    }
-                } else {
-                    Log.w(TAG, "Too close to end (${remaining}ms left). Skipping to avoid glitch.")
-                    engine.cancelNext()
-                    engine.setPauseAtEndOfMediaItems(false)
-                    setState(TransitionState.IDLE)
-                }
-                return@launch
-            }
-
             while (TransitionSchedulingPolicy.shouldKeepPolling(player.isPlaying, player.currentPosition, transitionPoint) && isActive) {
                 if (!isLatestSchedule(generation, expectedMediaId, player) || !canSchedule(player)) {
                     abortSchedule(generation, "Aborting stale/paused schedule while polling transition point.")
@@ -586,17 +563,17 @@ class TransitionController(
                 delay(sleep)
             }
 
+            // Keep the lead for scheduling jitter and the deck handoff. Waiting it out here
+            // lets the outgoing player reach the next item before its gain reaches zero.
             if (isActive && isLatestSchedule(generation, expectedMediaId, player) && canSchedule(player)) {
-                val leadWallMs = TransitionSchedulingPolicy.toWallClockMs(leadTimeMs, playbackSpeed)
-                val preFireDelayMs = TransitionSchedulingPolicy
-                    .toWallClockMs((transitionPoint + leadTimeMs) - player.currentPosition, playbackSpeed)
-                    .coerceIn(0L, leadWallMs)
-                if (preFireDelayMs > 0L) {
-                    delay(preFireDelayMs)
+                // Recheck after the final suspension, not just when preloading starts.
+                // A late wakeup must not start a second copy of the next song at the boundary.
+                val remaining = duration - player.currentPosition
+                val ready = engine.isStandbyReady(targetIdx, nextMediaItem.mediaId)
+                if (!TransitionSchedulingPolicy.canStartAutomaticFade(remaining, ready)) {
+                    abortSchedule(generation, "Native handoff: remainingMs=$remaining standbyReady=$ready")
+                    return@launch
                 }
-            }
-
-            if (isActive && isLatestSchedule(generation, expectedMediaId, player) && canSchedule(player)) {
                 setState(TransitionState.TRANSITIONING)
                 Log.d(TAG, "FIRING TRANSITION NOW!")
                 engine.performTransition(resolvedSettings.copy(durationMs = effectiveDuration.toInt()))

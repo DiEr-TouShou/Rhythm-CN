@@ -10,10 +10,24 @@ package chromahub.rhythm.app.infrastructure.service.player
  * standby deck preparation, and polling only run while audio is actively playing.
  */
 internal object TransitionSchedulingPolicy {
+    /** Count real elapsed playback time, including swap callbacks but excluding pauses. */
+    class FadeClock(private var startMs: Long) {
+        fun elapsed(nowMs: Long): Long = (nowMs - startMs).coerceAtLeast(0L)
+
+        fun excludePause(pausedAtMs: Long, resumedAtMs: Long) {
+            startMs += (resumedAtMs - pausedAtMs).coerceAtLeast(0L)
+        }
+    }
+
     const val PRE_BUFFER_LEAD_MS = 15_000L
     private const val MIN_COARSE_SLEEP_MS = 250L
     private const val MAX_COARSE_SLEEP_MS = 3_000L
     private const val MIN_SPEED = 0.25f
+
+    // Keep the original timeline playing if there is less than the shortest supported
+    // overlap left, or the next decoder is not primed. Manual skips are independent.
+    fun canStartAutomaticFade(remainingMediaMs: Long, standbyReady: Boolean): Boolean =
+        standbyReady && remainingMediaMs >= 500L
 
     fun shouldSchedule(
         isPlaying: Boolean,
@@ -85,7 +99,9 @@ internal object TransitionSchedulingPolicy {
 
         var fadeMs = mediaToWall(configuredMediaMs)
         if (!isManualSkip) {
-            fadeMs = fadeMs.coerceAtMost(mediaToWall(outgoingRemainingMediaMs))
+            // The 500 ms minimum is a preference constraint, not extra audio at the end.
+            val remaining = toWallClockMs(outgoingRemainingMediaMs, safeSpeed)
+            fadeMs = minOf(toWallClockMs(configuredMediaMs, safeSpeed), remaining).coerceAtLeast(1L)
         }
         if (incomingDurationMediaMs > 0L) {
             fadeMs = fadeMs.coerceAtMost(mediaToWall(incomingDurationMediaMs))

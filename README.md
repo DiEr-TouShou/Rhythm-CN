@@ -27,7 +27,9 @@
 
 ## 当前版本
 
-最新预发行版为 **5.7.521.1434-CN-RC2.1**（版本码 575211443），安装包见 [RC2.1 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC2.1)。
+最新预发行版为 **5.7.521.1434-CN-RC2.2**（版本码 575211444），安装包见 [RC2.2 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC2.2)。
+
+本版改进自动切歌时的交叉淡化计时。若上一首剩余不足 500 毫秒，或下一首尚未准备好，播放器会沿用原队列自然接续。
 
 ## 功能与改动
 

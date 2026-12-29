@@ -314,6 +314,10 @@ class RhythmPlayerEngine(
     val masterPlayer: Player
         get() = playerA
 
+    internal fun isStandbyReady(index: Int, mediaId: String): Boolean =
+        playerB.playbackState == Player.STATE_READY &&
+            playerB.currentMediaItemIndex == index && playerB.currentMediaItem?.mediaId == mediaId
+
     fun isTransitionRunning(): Boolean = transitionRunning || transitionJob?.isActive == true
 
     fun getAudioSessionId(): Int = if (::playerA.isInitialized) playerA.audioSessionId else 0
@@ -1045,6 +1049,12 @@ class RhythmPlayerEngine(
         if (incomingPlayer.playbackState == Player.STATE_IDLE) {
             incomingPlayer.prepare()
         }
+        // Snapshot both ends of the deadline before playback and MediaSession callbacks.
+        val outgoingDuration = outgoingPlayer.duration
+        val remainingAtStart = if (outgoingDuration > 0) {
+            (outgoingDuration - outgoingPlayer.currentPosition).coerceAtLeast(0L)
+        } else settings.durationMs.toLong()
+        val fadeClock = TransitionSchedulingPolicy.FadeClock(android.os.SystemClock.elapsedRealtime())
         incomingPlayer.playWhenReady = true
         incomingPlayer.play()
 
@@ -1181,21 +1191,15 @@ class RhythmPlayerEngine(
             if (isFading) {
                 val configuredDuration = settings.durationMs.toLong().coerceAtLeast(500L)
                 val speed = playerA.playbackParameters.speed.coerceAtLeast(0.25f)
-                val remainingAudioMedia = if (playerB.duration > 0 && playerB.currentPosition >= 0) {
-                    (playerB.duration - playerB.currentPosition).coerceAtLeast(500L)
-                } else {
-                    configuredDuration
-                }
                 val fadeDuration = TransitionSchedulingPolicy.computeFadeWallDurationMs(
                     configuredMediaMs = configuredDuration,
-                    outgoingRemainingMediaMs = remainingAudioMedia,
+                    outgoingRemainingMediaMs = remainingAtStart,
                     incomingDurationMediaMs = if (isSelfTransition) -1L else playerA.duration,
                     speed = speed,
                     isManualSkip = settings.isManualSkip
                 )
 
                 val stepMs = 16L
-                var elapsed = 0L
                 val useBassSwap = settings.useBassSwap
                 var bassSwapped = false
                 val basePlaybackParams = playerA.playbackParameters
@@ -1215,8 +1219,9 @@ class RhythmPlayerEngine(
                     )
                 }
 
-                while (elapsed <= fadeDuration && transitionRunning) {
+                while (transitionRunning) {
                     while (!playerA.playWhenReady && transitionRunning) {
+                        val pausedAt = android.os.SystemClock.elapsedRealtime()
                         if (playerB.playWhenReady && !outgoingDeckFinished) {
                             playerB.playWhenReady = false
                         }
@@ -1224,6 +1229,7 @@ class RhythmPlayerEngine(
                         combine(_playWhenReadyFlow, _transitionRunningFlow) { pwr, running ->
                             pwr || !running
                         }.first { it }
+                        fadeClock.excludePause(pausedAt, android.os.SystemClock.elapsedRealtime())
                     }
                     if (
                         playerA.playWhenReady &&
@@ -1236,7 +1242,8 @@ class RhythmPlayerEngine(
 
                     if (!transitionRunning) break
 
-                    val progress = (elapsed.toFloat() / fadeDuration).coerceIn(0f, 1f)
+                    val elapsed = fadeClock.elapsed(android.os.SystemClock.elapsedRealtime())
+                    val progress = if (outgoingDeckFinished) 1f else (elapsed.toFloat() / fadeDuration).coerceIn(0f, 1f)
                     if (useBassSwap && !bassSwapped && progress >= 0.48f) {
                         outgoingDeckEq?.setBassCut(true)
                         incomingDeckEq?.setBassCut(false)
@@ -1260,8 +1267,12 @@ class RhythmPlayerEngine(
                         break
                     }
 
-                    delay(stepMs)
-                    elapsed += stepMs
+                    if (progress >= 1f) {
+                        Log.d(TAG, "Fade complete: elapsed=$elapsed target=$fadeDuration remainingAtStart=$remainingAtStart outgoingEnded=$outgoingDeckFinished")
+                        break
+                    }
+                    val remainingMs = fadeDuration - fadeClock.elapsed(android.os.SystemClock.elapsedRealtime())
+                    if (remainingMs > 0) delay(minOf(stepMs, remainingMs))
                 }
             } else {
                 playerA.volume = targetVolume

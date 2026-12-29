@@ -189,6 +189,37 @@ class TransitionSchedulingPolicyTest {
     }
 
     @Test
+    fun automaticFade_requiresReadyDeckAndEnoughTimeAfterFinalWakeup() {
+        assertTrue(TransitionSchedulingPolicy.canStartAutomaticFade(550L, true))
+        assertTrue(TransitionSchedulingPolicy.canStartAutomaticFade(500L, true))
+        assertFalse(TransitionSchedulingPolicy.canStartAutomaticFade(499L, true))
+        assertFalse(TransitionSchedulingPolicy.canStartAutomaticFade(299L, true))
+        assertFalse(TransitionSchedulingPolicy.canStartAutomaticFade(-1L, true))
+        assertFalse(TransitionSchedulingPolicy.canStartAutomaticFade(550L, false))
+    }
+
+    @Test
+    fun shortAutoFade_neverOutrunsRemainingAudio() {
+        fun duration(remaining: Long, speed: Float = 1f) =
+            TransitionSchedulingPolicy.computeFadeWallDurationMs(500L, remaining, -1L, speed, false)
+        assertEquals(500L, duration(550L))
+        assertEquals(423L, duration(423L))
+        assertEquals(250L, duration(550L, 2f))
+        assertEquals(200L, duration(400L, 2f))
+        assertEquals(1L, duration(0L))
+    }
+
+    @Test
+    fun fadeClock_countsHandoffAndDelayedTicksButNotPauses() {
+        val clock = TransitionSchedulingPolicy.FadeClock(1000L)
+        assertEquals(61L, clock.elapsed(1061L))
+        clock.excludePause(1120L, 4120L)
+        assertEquals(120L, clock.elapsed(4120L))
+        clock.excludePause(4200L, 4300L)
+        assertEquals(505L, clock.elapsed(4605L))
+    }
+
+    @Test
     fun toWallClockMs_convertsMediaTimelineTimeAtSpeed() {
         assertEquals(1_000L, TransitionSchedulingPolicy.toWallClockMs(1_000L, 1.0f))
         assertEquals(500L, TransitionSchedulingPolicy.toWallClockMs(1_000L, 2.0f))

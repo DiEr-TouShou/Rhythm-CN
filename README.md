@@ -73,6 +73,10 @@ Release 签名必须使用自己的签名配置：通过环境变量 `RHYTHM_CN_
 
 完整说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+## 相关仓库
+
+- [Rhythm-CN-Extras](https://github.com/DiEr-TouShou/Rhythm-CN-Extras)：从 Rhythm CN 发布实现中提取的可独立使用的 GPLv3 模块，包含 KRC 解码/解析以及长歌词悬浮时间计算。
+
 ## 已知限制
 
 - 华为 HarmonyOS 4.x 的控制中心播控依赖系统白名单；标准包未加入白名单时不保证在原生播控卡片中显示。

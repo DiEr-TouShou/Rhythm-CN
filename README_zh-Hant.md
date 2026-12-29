@@ -73,6 +73,10 @@ Release 簽章必須使用自己的簽章設定：透過環境變數 `RHYTHM_CN_
 
 完整說明見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+## 相關儲存庫
+
+- [Rhythm-CN-Extras](https://github.com/DiEr-TouShou/Rhythm-CN-Extras)：從 Rhythm CN 發佈實作中擷取、可獨立使用的 GPLv3 模組，包含 KRC 解碼／解析以及長歌詞懸浮時間計算。
+
 ## 已知限制
 
 - 華為 HarmonyOS 4.x 的控制中心播控依賴系統白名單；標準套件未加入白名單時，不保證在原生播控卡片中顯示。

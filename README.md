@@ -1,257 +1,84 @@
-
 <div align="center">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/icon.png">
   <source media="(prefers-color-scheme: light)" srcset="assets/icon.png">
-  <img src="assets/icon_full.png" alt="Rhythm Music Player" width="220" style="border-radius: 32px; margin: 20px 0; box-shadow: 0 8px 24px rgba(0,0,0,0.2);">
+  <img src="assets/icon_full.png" alt="Rhythm CN" width="180">
 </picture>
 
-# Project Rhythm
-**Your Music, Your Rhythm.**
+# Rhythm CN
 
-> **Rhythm CN fork:** This repository is a China-localized, GPLv3-licensed derivative of Project Rhythm by Team ChromaHub. See [README_CN.md](README_CN.md) for build instructions, release notes, and source/third-party attribution.
+**基于 Project Rhythm 的 GPLv3 中文修改版**
 
-<a href="https://trendshift.io/repositories/15217" target="_blank"><img src="https://trendshift.io/api/badge/repositories/15217" alt="cromaguy%2FRhythm | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+简体中文 | [繁體中文](README_zh-Hant.md)
 
-[![Platform](https://img.shields.io/badge/Android-34A853?style=flat-square&logo=android&logoColor=white)](https://android.com)
-[![API Level](https://img.shields.io/badge/API-26%2B-4285f4?style=flat-square&logo=android&logoColor=white)](https://android-arsenal.com/api?level=26)
-[![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7c4dff?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
-[![License](https://img.shields.io/badge/License-GPL_v3-4285f4?style=flat-square)](docs/LICENSE)
-<br>
-[![Release](https://img.shields.io/github/v/release/DiEr-TouShou/Rhythm-CN?style=flat-square&logo=github&color=673ab7&logoColor=white)](https://github.com/DiEr-TouShou/Rhythm-CN/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/DiEr-TouShou/Rhythm-CN/total?style=flat-square&logo=download&color=00bcd4&logoColor=white)](https://github.com/DiEr-TouShou/Rhythm-CN/releases)
-[![Stars](https://img.shields.io/github/stars/DiEr-TouShou/Rhythm-CN?style=flat-square&logo=star&color=ffc107&logoColor=white)](https://github.com/DiEr-TouShou/Rhythm-CN/stargazers)
-[<img src="https://shields.rbtlog.dev/simple/chromahub.rhythm.app?style=flat-square" alt="RB shield">](https://shields.rbtlog.dev/chromahub.rhythm.app)
-[![Translation status](https://hosted.weblate.org/widget/rhythm/strings/svg-badge.svg)](https://hosted.weblate.org/engage/rhythm/)
+[![License](https://img.shields.io/badge/License-GPL_v3-4285f4?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/DiEr-TouShou/Rhythm-CN?include_prereleases&style=flat-square&logo=github&color=673ab7)](https://github.com/DiEr-TouShou/Rhythm-CN/releases)
+[![Downloads](https://img.shields.io/github/downloads/DiEr-TouShou/Rhythm-CN/total?style=flat-square&logo=download&color=00bcd4)](https://github.com/DiEr-TouShou/Rhythm-CN/releases)
+[![Platform](https://img.shields.io/badge/Android-8.0%2B-34A853?style=flat-square&logo=android)](https://developer.android.com/)
 
-### [🌐 Website](https://rhythmweb.vercel.app/) • [▶️ Google Play](https://play.google.com/store/apps/details?id=chromahub.rhythm.play) • [📥 Download](https://github.com/DiEr-TouShou/Rhythm-CN/releases/latest) • [🎧 Discord](https://discord.gg/XjPyUYPQYc) • [💬 Telegram](https://t.me/RhythmSupport) • [📖 Wiki](https://github.com/cromaguy/Rhythm/wiki)
+[下载](https://github.com/DiEr-TouShou/Rhythm-CN/releases) · [源码](https://github.com/DiEr-TouShou/Rhythm-CN) · [许可证](LICENSE) · [第三方说明](THIRD_PARTY_NOTICES.md)
 
 </div>
 
 ---
 
-## 💖 Support the Developer
+> **说明：** Rhythm CN 是基于 [Project Rhythm](https://github.com/cromaguy/Rhythm) 的社区修改版，**不是上游官方发行版**，也不代表上游作者或华为、酷狗、ESLyric、APlayer 的官方立场。
 
-Building and maintaining **Rhythm** is a massive labor of love, provided completely free and open-source. If you love using this app, please consider supporting development!
+## 当前版本
 
-<div align="center">
+最新预发行版为 **5.7.521.1434-CN-RC2.1**（版本码 575211443），安装包见 [RC2.1 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC2.1)。
 
-| ☕ **One-Time Support** | 🤝 **Ongoing Sponsorship** |
-| :---: | :---: |
-| [![Ko-Fi](https://img.shields.io/badge/Buy_Me_A_Coffee-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/anjishnunandi)<br><br>[![PayPal](https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](http://paypal.me/AnjishnuNandi) | [![Patreon](https://img.shields.io/badge/Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white)](https://patreon.com/AnjishnuNandi)<br><br>[![GitHub Sponsor](https://img.shields.io/badge/GitHub_Sponsors-EA4AAA?style=for-the-badge&logo=github&logoColor=white)](https://github.com/sponsors/cromaguy) |
+## 功能与改动
 
-</div>
+- 基于 Project Rhythm 的本地音乐播放器，保留 Material 3 Expressive 界面、本地媒体库、播放队列和系统媒体控制。
+- 简体 / 繁体中文界面与本地化；应用标识为 `io.diertoushou.rhythm`。
+- 酷狗歌词搜索：优先获取 KRC 逐字歌词，支持逐句 LRC 回退；保留 Better Lyrics、Lyrically、LRCLib、酷狗等来源和手动查询。
+- 桌面歌词与状态栏歌词：支持长句随播放进度横向滚动，保留字体、颜色、描边、阴影、位置和同步调整。
+- 播放历史持久化采用串行写盘和原子刷盘，修复并发写入、清空和强制刷盘之间的竞态。
+- 其他本地化、播放控制和稳定性修改，详见 [提交历史](https://github.com/DiEr-TouShou/Rhythm-CN/commits/main)。
 
----
+## 下载与安装
 
-## ✨ Why Choose Rhythm?
+- 标准包名：`io.diertoushou.rhythm`。
+- 推荐使用 ARM64 包；其他 ABI 可使用通用包。
+- 当前为 **Pre-Release**，属于测试版本，可能存在未覆盖的问题；反馈时请附设备型号、Android 版本和问题日志。
+- 公开 Release 只提供标准包，不包含设备特定的第三方包名兼容包。
 
-Rhythm is a modern, open-source music player built with **Material 3 Expressive** design. It delivers professional-grade audio with High-Resolution playback, EAC3-JOC/Dolby Atmos via FFmpeg, and completely respects your privacy.
+## 从源码构建
 
-| 🎨 **Design & UI** | 🎵 **Audio Engine** |
-| :--- | :--- |
-| **Material You:** Dynamic theming with wallpaper colors (Android 12+). | **Pro Audio:** Media3 ExoPlayer with gapless playback & High-Res mode. |
-| **Expressive UI:** Refined adaptive shapes and Material 3 design. | **10-Band EQ:** Professional equalizer with 6032+ AutoEQ device presets. |
-| **Tablet UI:** Optimized multi-pane layout for tablets. | **Replay Gain:** Track/album loudness normalization. |
-| **Material Symbols:** Crisp, scalable variable-weight icons. | **Crossfade:** Smooth transitions with adjustable duration. |
+需要 Gradle Wrapper、JDK 21 和 Android SDK 37.2。Debug 单元测试与 Release 构建：
 
-| 🎤 **Features & Tools** | 🔒 **Privacy & Data** |
-| :--- | :--- |
-| **Synced Lyrics:** LRCLib integration with word-by-word highlighting + full-screen view. | **100% FOSS:** Completely open-source with zero tracking. |
-| **Smart Library:** A–Z scroll bar, multi-select batch operations, Album Artists & Dates tabs. | **Offline Capable:** Designed to work flawlessly without the internet. |
-| **Rhythm Stats 2.0:** Comprehensive stats with Overview, Songs, Albums, Artists, History. | **Local First:** Your data and habits stay securely on your device. |
-| **Go Mode (Streaming):** Local + server playback (Subsonic, Navidrome, Jellyfin) with nearby-server discovery. | |
-| **Rhythm Go Downloads:** Download streaming tracks for offline playback. | |
-| **Rhythm Guard:** Integrated hearing safety and volume protection. | |
-| **Mono Audio:** Downmix to mono for single-earpiece listening. | |
-| **Foldable Ready:** Posture-aware player layouts that adapt to tabletop, book, and separated-screen postures. | |
-| **Home Screen Widgets:** Multiple layouts including a dedicated Lyrics widget. | |
+```powershell
+.\gradlew.bat :app:testGithubDebugUnitTest
+.\gradlew.bat :app:assembleGithubRelease
+```
 
-> **System Requirements:** Android 8.0+ (API 26) • 2GB RAM • 50MB Storage
+Release 签名必须使用自己的签名配置：通过环境变量 `RHYTHM_CN_SIGNING_PROPERTIES` 指向本机 properties 文件，文件需提供 `store_file`、`store_password`、`key_alias`、`key_password`。不要提交签名文件、密码或 `local.properties`。
 
----
+`applicationIdOverride`、`versionNameOverride` 等 Gradle 属性只用于本地测试构建，公共 Release 使用标准包名。
 
-## 📱 Screenshots
+## 许可证
 
-<div align="center">
-<table>
-<tr>
-<td align="center" width="25%">
-<img src="assets/ScreenShots/Phone/Home.png" alt="Home" width="180" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>🏠 Smart Home</b>
-</td>
-<td align="center" width="25%">
-<img src="assets/ScreenShots/Phone/Player.png" alt="Player" width="180" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>▶️ Beautiful Player</b>
-</td>
-<td align="center" width="25%">
-<img src="assets/ScreenShots/Phone/Player_Lyrics_View.png" alt="Lyrics" width="180" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>🎤 Synced Lyrics</b>
-</td>
-<td align="center" width="25%">
-<img src="assets/ScreenShots/Phone/Library.png" alt="Library" width="180" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>📚 Rich Library</b>
-</td>
-</tr>
-<tr>
-<td align="center">
-<img src="assets/ScreenShots/Phone/Rhythm_Stats.png" alt="Stats" width="180" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>📊 Rhythm Stats 2.0</b>
-</td>
-<td align="center">
-<img src="assets/ScreenShots/Phone/Song_Info.png" alt="Song Info" width="180" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>ℹ️ Song Info</b>
-</td>
-<td align="center">
-<img src="assets/ScreenShots/Phone/Settings.png" alt="Settings" width="180" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>⚙️ Deep Settings</b>
-</td>
-<td align="center">
-<img src="assets/ScreenShots/Phone/Artist.png" alt="Artist" width="180" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>🎨 Artist Pages</b>
-</td>
-</tr>
-</table>
-</div>
+本项目按 **GPLv3** 发布，SPDX 标识为 `GPL-3.0-or-later`，许可证全文见 [LICENSE](LICENSE)。你可以按 GPLv3 使用、修改和分发本项目；再分发时请保留许可证、版权声明和对应源码。
 
-### Tablet
+上游代码的版权归 Project Rhythm 的贡献者所有；本仓库的修改部分同样按 GPLv3 提供。第三方组件保留各自的许可证。
 
-<div align="center">
-<table>
-<tr>
-<td align="center" width="25%">
-<img src="assets/ScreenShots/Tablet/Player.png" alt="Player" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>▶️ Now Playing</b>
-</td>
-<td align="center" width="25%">
-<img src="assets/ScreenShots/Tablet/Library.png" alt="Library" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>📚 Library</b>
-</td>
-<td align="center" width="25%">
-<img src="assets/ScreenShots/Tablet/Lyrics_View.png" alt="Lyrics" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>🎤 Synced Lyrics</b>
-</td>
-<td align="center" width="25%">
-<img src="assets/ScreenShots/Tablet/Album.png" alt="Album" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>💿 Album Detail</b>
-</td>
-</tr>
-<tr>
-<td align="center">
-<img src="assets/ScreenShots/Tablet/Artist.png" alt="Artist" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>🎨 Artist Pages</b>
-</td>
-<td align="center">
-<img src="assets/ScreenShots/Tablet/Rhythm_Stats.png" alt="Stats" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>📊 Playback Stats</b>
-</td>
-<td align="center">
-<img src="assets/ScreenShots/Tablet/Settings.png" alt="Settings" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>⚙️ Settings</b>
-</td>
-<td align="center">
-<img src="assets/ScreenShots/Tablet/About.png" alt="About" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);"/>
-<br/><b>ℹ️ About</b>
-</td>
-</tr>
-</table>
-</div>
+## 上游与第三方来源
 
----
+- [cromaguy/Rhythm](https://github.com/cromaguy/Rhythm)：来源项目，基于提交 `a5d230d5fe7dfb4b056a8158357bed826f0a84ea`，GPLv3。
+- [rRemix/APlayer](https://github.com/rRemix/APlayer)：GPLv3；酷狗歌词候选/评分和桌面歌词悬浮交互参考并改编了其实现。
+- [ESLyric/scripts](https://github.com/ESLyric/scripts)：`searcher/kugou.js`、`parser/krc.js` 用于核对酷狗接口和 KRC 格式。该仓库在核对时未见明确许可证文件；本仓库不包含这些 JavaScript 脚本，具体边界见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- [Moriafly/SaltPlayerSource](https://github.com/Moriafly/SaltPlayerSource)：仅查阅其关于华为播控白名单的说明和系统限制，未复制其代码；其仓库内容的 MITNC-1.0 条款不适用于本项目。
 
-## 📥 Download & Install
+完整说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-Choose your preferred platform to download the latest version of Rhythm:
+## 已知限制
 
-<div align="center">
+- 华为 HarmonyOS 4.x 的控制中心播控依赖系统白名单；标准包未加入白名单时不保证在原生播控卡片中显示。
+- 在线歌词、封面等服务依赖第三方接口，可能因服务变更或网络原因失败。
+- 本项目仅提供 GPLv3 对应的源码和公开标准包；设备特定兼容配置不随公开 Release 发布。
 
-| Source | Badge | Details |
-| :--- | :---: | :--- |
-| **Google Play** | [<img src="assets/badge-googleplay.png" alt="Get it on Google Play" height="35">](https://play.google.com/store/apps/details?id=chromahub.rhythm.play) | [Install on Android](https://play.google.com/store/apps/details?id=chromahub.rhythm.play) • [Join from Web (Open Testing)](https://play.google.com/apps/testing/chromahub.rhythm.play) |
-| **GitHub** | [<img src="assets/badge-github.png" alt="Download APK" height="35">](https://github.com/cromaguy/Rhythm/releases/latest) | Direct APK download (Full Features) |
-| **F-Droid** | [<img src="assets/badge-fdroid.png" alt="F-Droid" height="35">](https://f-droid.org/packages/chromahub.rhythm.app) | Official repository (Full Features) |
-| **IzzyOnDroid** | [<img src="assets/badge-izzyondroid.png" alt="IzzyOnDroid" height="35">](https://apt.izzysoft.de/fdroid/index/apk/chromahub.rhythm.app) | Privacy-focused repo (Full Features) |
-| **Obtainium** | [<img src="assets/badge-obtainium.png" alt="Obtainium" height="35">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/cromaguy/Rhythm/) | Auto-updates straight from GitHub |
-| **OpenAPK** | [<img src="assets/badge-openapk.png" alt="OpenAPK" height="35">](https://www.openapk.net/rhythm/chromahub.rhythm.app/) | Alternative APK source |
+## 致谢
 
-</div>
-
-> 💡 **Note:** F-Droid, IzzyOnDroid, and GitHub releases include all features, including Deezer & YouTube Music artwork, LRCLib lyrics, and YouTube Music artwork. See [Build Variants](docs/BUILD_VARIANTS.md) or the [Wiki Build Instructions](https://github.com/cromaguy/Rhythm/wiki/Build-Instructions) for details. Need help? Check out the [Installation Guide](https://github.com/cromaguy/Rhythm/wiki/Installation-Guide).
-
----
-
-## 🛠 Technology Stack
-
-Built with modern tools and clean architecture:
-
-* **UI & Design:** Jetpack Compose, Material 3, Glance Widgets, Coil, AndroidX Palette.
-* **Audio Engine:** Media3 ExoPlayer, FFmpeg Decoder, JAudioTagger.
-* **Architecture:** MVVM + Clean Architecture, 100% Kotlin, Kotlin Coroutines + Flow.
-* **Data & Network:** Room + SQLite, Retrofit, OkHttp, Gson.
-* **Build & Management:** AGP, Kotlin, WorkManager, LeakCanary.
-
-📖 **Full tech stack:** Read more in the [Wiki](https://github.com/cromaguy/Rhythm/wiki/Technology-Stack).
-
----
-
-## 🌍 Translations
-
-Rhythm is translated into **28+ languages** by the community via **Weblate**. You don't need to write code to contribute — just visit the link below and start translating!
-
-<div align="center">
-
-[![Translation status](https://hosted.weblate.org/widget/rhythm/strings/multi-auto.svg)](https://hosted.weblate.org/engage/rhythm/)
-
-</div>
-
-| Language | Status |
-| :--- | :--- |
-| 🇬🇧 English | Source (always 100%) |
-| 🌐 28+ others | [View all on Weblate](https://hosted.weblate.org/projects/rhythm/#languages) |
-
-**How to help translate:**
-1. Go to [hosted.weblate.org/engage/rhythm/](https://hosted.weblate.org/engage/rhythm/)
-2. Register a free account
-3. Pick your language and start translating
-
-> ⚠️ Please do **not** submit PRs that edit `values-*/strings.xml` files directly — translations are managed exclusively through Weblate, which syncs back automatically.
-
----
-
-## 🤝 Contributing & Community
-
-We welcome contributions! See our [CONTRIBUTING.md](https://github.com/cromaguy/Rhythm/blob/main/docs/CONTRIBUTING.md) for guidelines.
-
-* 🐛 **Found a bug?** [Open an issue](https://github.com/cromaguy/Rhythm/issues)
-* 💡 **Have an idea?** [Request a feature](https://github.com/cromaguy/Rhythm/issues)
-* 💬 **Want to chat?** [Join Discord](https://discord.gg/XjPyUYPQYc), [Telegram](https://t.me/RhythmSupport) or [GitHub Discussions](https://github.com/cromaguy/Rhythm/discussions)
-* 📖 **Need help?** [Read the Wiki](https://github.com/cromaguy/Rhythm/wiki)
-* 🌍 **Want to translate?** [Translate on Weblate](https://hosted.weblate.org/engage/rhythm/)
-
----
-
-## 🏆 Credits
-
-**Lead Developer & Architect:** [Anjishnu Nandi](https://github.com/cromaguy)
-
-**Huge Thanks To:**
-* [Izzy](https://github.com/IzzySoft) - IzzyOnDroid repository management
-* [linsui](https://github.com/linsui) & [Licaon_Kter](https://github.com/licaon-kter) - F-Droid repository management
-* [theovilardo](https://github.com/theovilardo) - Guide & PixelPlayer's Lead Dev
-* [Nick](https://github.com/nift4) - Guide & Gramophone's Maintainer
-* [Alex](https://github.com/Paxsenix0) - Lyrically API's Lead Dev
-* [vivi](https://github.com/vivizzz007) - Guide & Lead Developer of Vivi Music
-* The **Google Material Design Team**, **AOSP**, **JetBrains**, and the fantastic **Open Source Community**.
-
----
-
-<div align="center">
-
-### ✨ Made with ❤️ by Team ChromaHub
-
-<sub>**License:** [GNU General Public License v3.0](docs/LICENSE)</sub><br>
-<sub>© 2026 Team ChromaHub. All rights reserved.</sub><br>
-<sub>⭐ If Rhythm improved your daily listening, don't forget to star the repository! ⭐</sub>
-
-</div>
+感谢 Project Rhythm 的 [作者与贡献者](https://github.com/cromaguy/Rhythm)、APlayer 的 rRemix，以及 ESLyric/scripts 的作者和社区成员。完整版权与许可证信息以 [LICENSE](LICENSE) 和 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 为准。

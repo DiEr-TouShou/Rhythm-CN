@@ -5,6 +5,7 @@
 
 package chromahub.rhythm.app.activities
 
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -654,7 +655,7 @@ fun ExternalPlaybackBottomSheet(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             AutoScrollingTextOnDemand(
-                                text = currentSong.artist,
+                                text = currentSong.artist.artistLabel(),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),

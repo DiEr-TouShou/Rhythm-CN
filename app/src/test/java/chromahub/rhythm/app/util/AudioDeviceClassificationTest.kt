@@ -5,10 +5,23 @@
 
 package chromahub.rhythm.app.util
 
+import android.media.AudioDeviceInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class AudioDeviceClassificationTest {
+
+    @Test
+    fun recognizesBluetoothMediaOutputsWithoutMisclassifyingLocalDevices() {
+        assertTrue(AudioDeviceManager.isBluetoothOutput(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
+        assertTrue(AudioDeviceManager.isBluetoothOutput(AudioDeviceInfo.TYPE_BLE_HEADSET))
+        assertTrue(AudioDeviceManager.isBluetoothOutput(AudioDeviceInfo.TYPE_HEARING_AID))
+        assertFalse(AudioDeviceManager.isBluetoothOutput(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
+        assertFalse(AudioDeviceManager.isBluetoothOutput(AudioDeviceInfo.TYPE_WIRED_HEADPHONES))
+        assertFalse(AudioDeviceManager.isBluetoothOutput(AudioDeviceInfo.TYPE_USB_HEADSET))
+    }
 
     @Test
     fun classifyDeviceType_handlesUsbBluetoothWiredAndSpeaker() {

@@ -183,7 +183,7 @@ fun MorphingPlayPauseButton(
             ) { playing ->
                 Icon(
                     imageVector = if (playing) RhythmIcons.Pause else RhythmIcons.Play,
-                    contentDescription = if (playing) "Pause" else "Play",
+                    contentDescription = androidx.compose.ui.res.stringResource(if (playing) chromahub.rhythm.app.R.string.action_pause else chromahub.rhythm.app.R.string.action_play),
                     tint = contentColor,
                     modifier = Modifier.size(size * 0.5f)
                 )

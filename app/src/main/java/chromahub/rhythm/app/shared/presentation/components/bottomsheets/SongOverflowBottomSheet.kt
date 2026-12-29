@@ -5,6 +5,7 @@
 
 package chromahub.rhythm.app.shared.presentation.components.bottomsheets
 
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.core.Spring
@@ -395,7 +396,7 @@ fun SongOverflowBottomSheet(
                         )
 
                         MarqueeText(
-                            text = song.artist,
+                            text = song.artist.artistLabel(),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             ),

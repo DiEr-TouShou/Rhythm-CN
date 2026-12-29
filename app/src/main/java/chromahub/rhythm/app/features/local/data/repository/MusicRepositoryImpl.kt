@@ -4,6 +4,8 @@
  */
 
 package chromahub.rhythm.app.features.local.data.repository
+
+import kotlinx.coroutines.ensureActive
 import chromahub.rhythm.app.shared.data.model.ScanProgress
 import chromahub.rhythm.app.core.domain.scan.MediaScanEngine
 import chromahub.rhythm.app.core.domain.scan.StableDateAddedResolver
@@ -4496,6 +4498,9 @@ class MusicRepository(context: Context) {
         forceRefresh: Boolean = false
     ): LyricsData? = withContext(Dispatchers.IO) {
         val appSettings = AppSettings.getInstance(context)
+        if (songId != null) {
+            chromahub.rhythm.app.network.PickedLyrics.get(context, songId)?.let { return@withContext it }
+        }
         val songSpecificPreference = songId?.let { appSettings.getSongLyricsPreference(it) }
         val finalSourcePreference = when (songSpecificPreference) {
             "online" -> LyricsSourcePreference.API_FIRST
@@ -4574,7 +4579,7 @@ class MusicRepository(context: Context) {
         
         val fetchFromAPI: suspend () -> LyricsData? = {
             if (isNetworkAvailable()) {
-                fetchLyricsFromAPIs(artist, title)
+                fetchLyricsFromAPIs(artist, title, cachedSongs?.firstOrNull { it.id == songId }?.duration ?: 0L)
             } else {
                 null
             }
@@ -4653,11 +4658,12 @@ class MusicRepository(context: Context) {
      * Fetches lyrics from online APIs (LRCLib, etc.)
      * Extracted as a separate method for cleaner code
      */
-    private suspend fun fetchLyricsFromAPIs(artist: String, title: String): LyricsData? {
+    internal suspend fun fetchLyricsFromAPIs(
+        artist: String, title: String, duration: Long, only: LyricsApiPriority? = null
+    ): LyricsData? = withContext(Dispatchers.IO) {
         val cleanArtist = sanitizeSearchQuery(artist)
         val cleanTitle = sanitizeSearchQuery(title)
 
-        var lyricallyBackup: LyricsData? = null
         var lrclibPlainBackup: LyricsData? = null
 
         val appSettings = AppSettings.getInstance(context)
@@ -4669,7 +4675,7 @@ class MusicRepository(context: Context) {
                     var response = betterLyricsApiService.getLyrics(artist = cleanArtist, song = cleanTitle)
                     
                     if (response.ttml.isNullOrBlank()) {
-                        val simplifiedArtist = cleanArtist.split(" feat.", " ft.", " featuring").first().trim()
+                        val simplifiedArtist = cleanArtist.split(" feat.", " ft.", " featuring", ";", "；").first().trim()
                         val simplifiedTitle = cleanTitle.split(" feat.", " ft.", " featuring").first().trim()
                         if (simplifiedArtist != cleanArtist || simplifiedTitle != cleanTitle) {
                             response = betterLyricsApiService.getLyrics(artist = simplifiedArtist, song = simplifiedTitle)
@@ -4723,7 +4729,7 @@ class MusicRepository(context: Context) {
 
                     if (results.isEmpty()) {
                         // Strategy 3: Try without parenthetical content and with simplified names
-                        val simplifiedArtist = cleanArtist.split(" feat.", " ft.", " featuring").first().trim()
+                        val simplifiedArtist = cleanArtist.split(" feat.", " ft.", " featuring", ";", "；").first().trim()
                         val simplifiedTitle = cleanTitle.split(" feat.", " ft.", " featuring").first().trim()
                         results = lrclibApiService.searchLyrics(
                             trackName = simplifiedTitle,
@@ -4766,61 +4772,45 @@ class MusicRepository(context: Context) {
             } else null
         }
 
-        val apiPriority = appSettings.lyricsApiPriority.value
-        val fallbackRetry = appSettings.lyricsApiFallbackRetry.value
-        val isPrioritySet = appSettings.isLyricsApiPrioritySet()
-
-        Log.d(TAG, "fetchLyricsFromAPIs: priority=$apiPriority, isPrioritySet=$isPrioritySet, fallbackRetry=$fallbackRetry")
-
-        if (!isPrioritySet || apiPriority == LyricsApiPriority.BETTERLYRICS_FIRST) {
-            // Default first: Better Lyrics -> Lyrically -> LRCLib
-            val betterLyricsResult = fetchBetterLyrics()
-            if (betterLyricsResult != null) return betterLyricsResult
-            
-            val lyricallyResult = fetchLyrically()
-            if (lyricallyResult != null) return lyricallyResult
-            
-            val lrcResult = fetchLrcLib()
-            if (lrcResult != null) return lrcResult
-        } else {
-            // User explicitly set priority
-            if (apiPriority == LyricsApiPriority.LYRICALLY_FIRST) {
-                val lyricallyResult = fetchLyrically()
-                if (lyricallyResult != null) return lyricallyResult
-
-                if (fallbackRetry) {
-                    val betterLyricsResult = fetchBetterLyrics()
-                    if (betterLyricsResult != null) return betterLyricsResult
-                    
-                    val lrcResult = fetchLrcLib()
-                    if (lrcResult != null) return lrcResult
-                }
-            } else { // LRCLIB_FIRST
-                val lrcResult = fetchLrcLib()
-                if (lrcResult != null) return lrcResult
-
-                if (fallbackRetry) {
-                    val betterLyricsResult = fetchBetterLyrics()
-                    if (betterLyricsResult != null) return betterLyricsResult
-                    
-                    val lyricallyResult = fetchLyrically()
-                    if (lyricallyResult != null) return lyricallyResult
-                }
-            }
+        if (!appSettings.integrationsEnabled.value) return@withContext null
+        val preferred = only ?: appSettings.lyricsApiPriority.value
+        val sources = if (only != null || !appSettings.lyricsApiFallbackRetry.value)
+            listOf(preferred) else preferred.ordered()
+        var synced: LyricsData? = null
+        for (source in sources) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val result = when (source) {
+                LyricsApiPriority.BETTERLYRICS_FIRST -> fetchBetterLyrics()
+                LyricsApiPriority.LYRICALLY_FIRST -> fetchLyrically()
+                LyricsApiPriority.LRCLIB_FIRST -> if (synced == null) fetchLrcLib() else null
+                LyricsApiPriority.KUGOU_FIRST -> if (synced == null && appSettings.kugouApiEnabled.value &&
+                    artist.isNotBlank()) {
+                    try {
+                        val provider = chromahub.rhythm.app.network.ManualLyrics
+                        val wanted = canonicalizeForMatch(provider.simplified(cleanTitle))
+                        val singer = canonicalizeForMatch(provider.simplified(cleanArtist))
+                        val match = provider.search(true, cleanTitle, cleanArtist, duration).firstOrNull {
+                            val actual = canonicalizeForMatch(provider.simplified(it.artist))
+                            wanted.isNotEmpty() && wanted == canonicalizeForMatch(provider.simplified(it.title)) &&
+                                actual.isNotEmpty() && singer.isNotEmpty() &&
+                                (actual.contains(singer) || singer.contains(actual)) &&
+                                (duration <= 0 || it.durationMs <= 0 || kotlin.math.abs(duration - it.durationMs) <= 5000)
+                        }
+                        match?.let { provider.preview(it) }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Kugou query failed", e)
+                        null
+                    }
+                } else null
+            } ?: continue
+            if (only != null || !result.wordByWordLyrics.isNullOrBlank()) return@withContext result
+            if (result.hasSyncedLyrics()) {
+                if (synced == null) synced = result
+            } else if (lrclibPlainBackup == null) lrclibPlainBackup = result
         }
-
-        if (lrclibPlainBackup != null) {
-            Log.d(TAG, "Fallback Chain: Returning cached LRCLib plain lyrics")
-            return lrclibPlainBackup
-        }
-        
-        if (lyricallyBackup != null) {
-            Log.d(TAG, "Fallback Chain: Returning cached Lyrically line-synced or plain lyrics")
-            return lyricallyBackup
-        }
-
-        // No lyrics found from APIs
-        return null
+        synced ?: lrclibPlainBackup
     }
 
     private suspend fun fetchSourceLyrics(
@@ -4839,7 +4829,7 @@ class MusicRepository(context: Context) {
                 val searchService = NetworkClient.itunesSearchApiService ?: return null
                 val terms = listOf(
                     term,
-                    "$cleanArtist $cleanTitle",
+                    "${cleanArtist.substringBefore(';').substringBefore('；').trim()} $cleanTitle",
                     "$artist $title"
                 ).distinct()
 

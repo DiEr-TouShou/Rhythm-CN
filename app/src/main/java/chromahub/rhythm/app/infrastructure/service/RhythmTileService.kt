@@ -50,7 +50,7 @@ class RhythmTileService : TileService() {
         val isPlaying = prefs.getBoolean(RhythmMusicWidget.KEY_IS_PLAYING, false)
         val title = prefs.getString(RhythmMusicWidget.KEY_SONG_TITLE, "").orEmpty()
         
-        val hasActiveSong = title.isNotBlank() && !title.equals(getString(R.string.app_name), ignoreCase = true)
+        val hasActiveSong = title.isNotBlank() && !prefs.getString(RhythmMusicWidget.KEY_SONG_ID, "").isNullOrBlank()
         
         if (hasActiveSong) {
             val intent = Intent(this, MediaPlaybackService::class.java).apply {
@@ -66,11 +66,7 @@ class RhythmTileService : TileService() {
             qsTile?.let { tile ->
                 val nextState = if (isPlaying) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
                 tile.state = nextState
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = if (isPlaying) "Paused: $title" else "Playing: $title"
-                } else {
-                    tile.label = if (isPlaying) "Paused: $title" else "Playing: $title"
-                }
+                showTrack(tile, title, !isPlaying)
                 val nextIconRes = if (isPlaying) chromahub.rhythm.app.R.drawable.ic_play_shortcut else chromahub.rhythm.app.R.drawable.ic_pause_shortcut
                 tile.icon = android.graphics.drawable.Icon.createWithResource(this, nextIconRes)
                 tile.updateTile()
@@ -114,32 +110,33 @@ class RhythmTileService : TileService() {
         val prefs = getSharedPreferences("widget_prefs", Context.MODE_PRIVATE)
         val isPlaying = prefs.getBoolean(RhythmMusicWidget.KEY_IS_PLAYING, false)
         val title = prefs.getString(RhythmMusicWidget.KEY_SONG_TITLE, "").orEmpty()
-        val hasActiveSong = title.isNotBlank() && !title.equals(getString(R.string.app_name), ignoreCase = true)
+        val hasActiveSong = title.isNotBlank() && !prefs.getString(RhythmMusicWidget.KEY_SONG_ID, "").isNullOrBlank()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.label = getString(R.string.app_name)
-            if (hasActiveSong) {
-                tile.subtitle = if (isPlaying) getString(R.string.tile_playing_format, title) else getString(R.string.tile_paused_format, title)
-                tile.state = if (isPlaying) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-                val iconRes = if (isPlaying) chromahub.rhythm.app.R.drawable.ic_pause_shortcut else chromahub.rhythm.app.R.drawable.ic_play_shortcut
-                tile.icon = android.graphics.drawable.Icon.createWithResource(this, iconRes)
-            } else {
-                tile.subtitle = getString(R.string.tile_play_music)
-                tile.state = Tile.STATE_INACTIVE
-                tile.icon = android.graphics.drawable.Icon.createWithResource(this, chromahub.rhythm.app.R.drawable.ic_notification)
-            }
+        if (hasActiveSong) {
+            showTrack(tile, title, isPlaying)
+            tile.state = if (isPlaying) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            tile.icon = android.graphics.drawable.Icon.createWithResource(this,
+                if (isPlaying) R.drawable.ic_pause_shortcut else R.drawable.ic_play_shortcut)
         } else {
-            if (hasActiveSong) {
-                tile.label = if (isPlaying) getString(R.string.tile_playing_format, title) else getString(R.string.tile_paused_format, title)
-                tile.state = if (isPlaying) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-                val iconRes = if (isPlaying) chromahub.rhythm.app.R.drawable.ic_pause_shortcut else chromahub.rhythm.app.R.drawable.ic_play_shortcut
-                tile.icon = android.graphics.drawable.Icon.createWithResource(this, iconRes)
-            } else {
-                tile.label = getString(R.string.app_name)
-                tile.state = Tile.STATE_INACTIVE
-                tile.icon = android.graphics.drawable.Icon.createWithResource(this, chromahub.rhythm.app.R.drawable.ic_notification)
-            }
+            tile.label = getString(R.string.app_name)
+            tile.contentDescription = getString(R.string.tile_play_music)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = tile.contentDescription
+            tile.state = Tile.STATE_INACTIVE
+            tile.icon = android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_notification)
         }
         tile.updateTile()
+    }
+
+    private fun showTrack(tile: Tile, title: String, playing: Boolean) {
+        val status = getString(if (playing) R.string.tile_playing_format else R.string.tile_paused_format, title)
+        // Huawei Control Center hides tile subtitles. Keep the title visible there.
+        val singleLine = Build.MANUFACTURER.equals("HUAWEI", ignoreCase = true)
+        tile.contentDescription = getString(R.string.app_name) + " " + status
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.label = if (singleLine) title else getString(R.string.app_name)
+            tile.subtitle = status
+        } else {
+            tile.label = status
+        }
     }
 }

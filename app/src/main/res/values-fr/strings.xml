@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">Accueil</string>
     <string name="library">Bibliothèque</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">Commandes de lecture au premier plan, actions de recherche et pochettes d\'album</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">Découvrez ce qui passe et contrôlez votre musique depuis votre écran d\'accueil : lecture, pause, saut de piste, et bien plus encore.</string>
-    <string name="widget_name_glance">Rhythm Musique</string>
+    <string name="widget_name_glance">Rhythm CN Musique</string>
     <string name="unknown_artist">Artiste inconnu</string>
     <string name="play_pause">Lecture/Pause</string>
     <!-- Widget Settings -->
@@ -310,7 +310,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">Désactivé</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">Paramètres</string>
     <string name="home_no_featured_albums">Aucun album en vedette</string>
     <string name="home_no_featured_albums_desc">Ajoutez des albums à votre bibliothèque pour voir le contenu présenté</string>
@@ -412,7 +412,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">Rejeter</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">Accueil</string>
     <string name="common_library">Bibliothèque</string>
     <!-- Splash/Loading -->
@@ -891,7 +891,7 @@
     <string name="cd_no_song_playing">Aucune chanson en cours de lecture</string>
     <string name="cd_search">Rechercher</string>
     <string name="cd_view_all">Voir tout</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">Supprimer de la liste de lecture</string>
     <string name="cd_change_language">Changer la langue</string>
     <string name="cd_open_settings">Ouvert</string>

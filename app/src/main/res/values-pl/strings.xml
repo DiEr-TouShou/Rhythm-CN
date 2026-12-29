@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">Dom</string>
     <string name="library">Biblioteka</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">Sterowanie odtwarzaniem multimediów</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">Muzyka Rhythm — sterowanie odtwarzaniem dzięki 9 responsywnym układom, projektowi Material 3 i aktualizacjom stanu w czasie rzeczywistym</string>
-    <string name="widget_name_glance">Rhythm Muzyka</string>
+    <string name="widget_name_glance">Rhythm CN Muzyka</string>
     <string name="unknown_artist">Artysta nieznany</string>
     <string name="play_pause">Odtwórz/Pauza</string>
     <!-- Widget Settings -->
@@ -319,7 +319,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">Wyłączone</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">Ustawienia</string>
     <string name="home_no_featured_albums">Brak polecanych albumów</string>
     <string name="home_no_featured_albums_desc">Dodaj kilka albumów do swojej biblioteki, aby zobaczyć polecaną zawartość</string>
@@ -423,7 +423,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">Odrzuć</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">Dom</string>
     <string name="common_library">Biblioteka</string>
     <!-- Splash/Loading -->
@@ -902,7 +902,7 @@
     <string name="cd_no_song_playing">Brak odtwarzania utworu</string>
     <string name="cd_search">Szukaj</string>
     <string name="cd_view_all">Zobacz wszystkie</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">Usuń z listy odtwarzania</string>
     <string name="cd_change_language">Zmień język</string>
     <string name="cd_open_settings">Otwórz</string>

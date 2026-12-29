@@ -405,7 +405,7 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = "$recentlyPlayedCount songs",
+                                            text = pluralStringResource(R.plurals.settings_count_songs, recentlyPlayedCount, recentlyPlayedCount),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -446,7 +446,7 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = "$artistsCount artists",
+                                            text = pluralStringResource(R.plurals.settings_count_artists, artistsCount, artistsCount),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -487,7 +487,7 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = "$newReleasesCount albums",
+                                            text = pluralStringResource(R.plurals.settings_count_albums, newReleasesCount, newReleasesCount),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -528,7 +528,7 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = "$recentlyAddedCount albums",
+                                            text = pluralStringResource(R.plurals.settings_count_albums, recentlyAddedCount, recentlyAddedCount),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -569,7 +569,7 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = "$recommendedCount songs",
+                                            text = pluralStringResource(R.plurals.settings_count_songs, recommendedCount, recommendedCount),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -712,7 +712,7 @@ fun HomeScreenCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
-                                                text = "$discoverItemCount albums",
+                                                text = pluralStringResource(R.plurals.settings_count_albums, discoverItemCount, discoverItemCount),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.primary
                                             )

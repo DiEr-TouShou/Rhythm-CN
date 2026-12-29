@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">வீடு</string>
     <string name="library">நூலகம்</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">மீடியா பிளேபேக் கட்டுப்பாடுகள்</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">Rhythm மியூசிக் - 9 ரெஸ்பான்சிவ் லேஅவுட்கள், Material 3 டிசைன் மற்றும் நிகழ்நேர நிலை புதுப்பிப்புகளுடன் பிளேபேக்கைக் கட்டுப்படுத்தவும்</string>
-    <string name="widget_name_glance">Rhythm இசை</string>
+    <string name="widget_name_glance">Rhythm CN இசை</string>
     <string name="unknown_artist">அறியப்படாத கலைஞர்</string>
     <string name="play_pause">விளையாடு/இடைநிறுத்தம்</string>
     <!-- Widget Settings -->
@@ -301,7 +301,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">ஊனமுற்றவர்</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">அமைப்புகள்</string>
     <string name="home_no_featured_albums">சிறப்பு ஆல்பங்கள் இல்லை</string>
     <string name="home_no_featured_albums_desc">பிரத்யேக உள்ளடக்கத்தைப் பார்க்க உங்கள் நூலகத்தில் சில ஆல்பங்களைச் சேர்க்கவும்</string>
@@ -401,7 +401,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">நிராகரிக்கவும்</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">வீடு</string>
     <string name="common_library">நூலகம்</string>
     <!-- Splash/Loading -->
@@ -880,7 +880,7 @@
     <string name="cd_no_song_playing">பாடல் இல்லை</string>
     <string name="cd_search">தேடல்</string>
     <string name="cd_view_all">அனைத்தையும் காண்க</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">பிளேலிஸ்ட்டில் இருந்து நீக்கு</string>
     <string name="cd_change_language">மொழியை மாற்றவும்</string>
     <string name="cd_open_settings">திறக்கவும்</string>

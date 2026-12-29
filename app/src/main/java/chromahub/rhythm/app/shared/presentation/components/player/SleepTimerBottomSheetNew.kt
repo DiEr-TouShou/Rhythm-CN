@@ -93,18 +93,18 @@ fun SleepTimerBottomSheetNew(
     var originalTotalSeconds by remember { mutableLongStateOf(0L) }
 
     val timerOptions = listOf(
-        SleepTimerOption(5, "5 min", MaterialSymbolIcon("coffee", filled = true)),
-        SleepTimerOption(15, "15 min", MaterialSymbolIcon("local_cafe", filled = true)),
-        SleepTimerOption(30, "30 min", MaterialSymbolIcon("wb_twilight", filled = true)),
-        SleepTimerOption(45, "45 min", MaterialSymbolIcon("bedtime", filled = true)),
-        SleepTimerOption(60, "1 hour", MaterialSymbolIcon("nightlight_round", filled = true)),
-        SleepTimerOption(90, "1.5 hr", RhythmIcons.DarkMode)
+        SleepTimerOption(5, context.getString(R.string.timer_minutes_short, 5), MaterialSymbolIcon("coffee", filled = true)),
+        SleepTimerOption(15, context.getString(R.string.timer_minutes_short, 15), MaterialSymbolIcon("local_cafe", filled = true)),
+        SleepTimerOption(30, context.getString(R.string.timer_minutes_short, 30), MaterialSymbolIcon("wb_twilight", filled = true)),
+        SleepTimerOption(45, context.getString(R.string.timer_minutes_short, 45), MaterialSymbolIcon("bedtime", filled = true)),
+        SleepTimerOption(60, context.getString(R.string.timer_one_hour), MaterialSymbolIcon("nightlight_round", filled = true)),
+        SleepTimerOption(90, context.getString(R.string.timer_ninety_minutes), RhythmIcons.DarkMode)
     )
 
     val actionOptions = listOf(
-        Triple(SleepAction.FADE_OUT, "Fade Out", RhythmIcons.VolumeDown),
-        Triple(SleepAction.PAUSE, "Pause", RhythmIcons.Pause),
-        Triple(SleepAction.STOP, "Stop", RhythmIcons.Stop)
+        Triple(SleepAction.FADE_OUT, context.getString(R.string.timer_fade_out), RhythmIcons.VolumeDown),
+        Triple(SleepAction.PAUSE, context.getString(R.string.action_pause), RhythmIcons.Pause),
+        Triple(SleepAction.STOP, context.getString(R.string.timer_stop), RhythmIcons.Stop)
     )
 
     fun startTimer(minutes: Int) {
@@ -116,9 +116,9 @@ fun SleepTimerBottomSheetNew(
         // Fresh start — reset session baseline
         originalTotalSeconds = (minutes * 60).toLong()
         coroutineScope.launch {
-            statusMessage = "Timer Started"
+            statusMessage = context.getString(R.string.timer_started_message)
             delay(1500)
-            if (statusMessage == "Timer Started") statusMessage = ""
+            if (statusMessage == context.getString(R.string.timer_started_message)) statusMessage = ""
         }
         musicViewModel.startSleepTimer(minutes, selectedAction)
     }
@@ -136,7 +136,7 @@ fun SleepTimerBottomSheetNew(
             stopTimer()
         } else {
             val newMinutes = (newRemainingSeconds / 60) + if (newRemainingSeconds % 60 > 0) 1 else 0
-            val msg = if (deltaMinutes > 0) "+$deltaMinutes Minutes" else "$deltaMinutes Minutes"
+            val msg = context.getString(R.string.timer_adjust_message, deltaMinutes)
             coroutineScope.launch {
                 statusMessage = msg
                 delay(1500)
@@ -166,7 +166,7 @@ fun SleepTimerBottomSheetNew(
         if (isTimerActive && sheetState != SheetContentState.InlinePicker) {
             sheetState = SheetContentState.Active
         } else if (!isTimerActive && sheetState == SheetContentState.Active) {
-            statusMessage = "Timer Stopped"
+            statusMessage = context.getString(R.string.timer_stopped_message)
             delay(1500)
             sheetState = SheetContentState.Presets
             statusMessage = ""
@@ -191,9 +191,9 @@ fun SleepTimerBottomSheetNew(
         StandardBottomSheetHeader(
             title = context.getString(R.string.sleep_timer),
             subtitle = when {
-                isTimerActive -> "Active"
-                isErrorState -> "No music playing"
-                else -> "Set automatic playback control"
+                isTimerActive -> context.getString(R.string.timer_running_label)
+                isErrorState -> context.getString(R.string.timer_no_playback)
+                else -> context.getString(R.string.timer_setup_label)
             },
             visible = true
         )
@@ -354,7 +354,7 @@ fun SleepTimerBottomSheetNew(
                                                 isFirst = true,
                                                 isLast = false,
                                                 icon = MaterialSymbolIcon("remove", filled = true),
-                                                text = "5 min",
+                                                text = context.getString(R.string.timer_minutes_short, 5),
                                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                                 contentColor = MaterialTheme.colorScheme.onSurface
                                             )
@@ -364,7 +364,7 @@ fun SleepTimerBottomSheetNew(
                                                 isFirst = false,
                                                 isLast = true,
                                                 icon = MaterialSymbolIcon("add", filled = true),
-                                                text = "5 min"
+                                                text = context.getString(R.string.timer_minutes_short, 5)
                                             )
                                         }
                                     }

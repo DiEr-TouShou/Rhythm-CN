@@ -617,6 +617,15 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             settingKey = "showLyrics"
         ))
         add(SearchableSettingItem(
+            id = "status_lyrics",
+            title = context.getString(R.string.status_lyrics),
+            description = context.getString(R.string.status_hint),
+            keywords = listOf("status bar", "lyrics", "position", "top"),
+            icon = MaterialSymbolIcon("lyrics"),
+            route = SettingsRoutes.LYRICS,
+            parentScreen = context.getString(R.string.settings_lyrics_source)
+        ))
+        add(SearchableSettingItem(
             id = "lyrics_source",
             title = context.getString(R.string.lyrics_source_priority),
             description = context.getString(R.string.playback_lyrics_priority_desc),
@@ -664,6 +673,15 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             icon = RhythmIcons.Queue,
             route = SettingsRoutes.QUEUE,
             parentScreen = context.getString(R.string.settings_section_queue_playback)
+        ))
+        add(SearchableSettingItem(
+            id = "previous_restart",
+            title = context.getString(R.string.previous_restart),
+            description = context.getString(R.string.previous_restart_hint),
+            keywords = listOf("previous", "restart", "上一首", "从头播放", "從頭播放"),
+            icon = MaterialSymbolIcon("skip_previous"),
+            route = SettingsRoutes.PLAYBACK,
+            parentScreen = context.getString(R.string.settings_playback_title)
         ))
         add(SearchableSettingItem(
             id = "playback_settings",
@@ -1224,6 +1242,15 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             route = SettingsRoutes.API_MANAGEMENT,
             parentScreen = context.getString(R.string.settings_api_management),
             settingKey = "lrcLibApiEnabled"
+        ))
+        add(SearchableSettingItem(
+            id = "api_kugou",
+            title = context.getString(R.string.lyric_kugou),
+            description = context.getString(R.string.kugou_desc),
+            keywords = listOf("kugou", "lyrics", "api", "酷狗"),
+            icon = MaterialSymbolIcon("lyrics"),
+            route = SettingsRoutes.API_MANAGEMENT,
+            parentScreen = context.getString(R.string.settings_api_management)
         ))
         add(SearchableSettingItem(
             id = "api_betterlyrics",

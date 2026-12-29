@@ -25,7 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -164,7 +165,7 @@ internal fun SyncLyricLineItem(
         label = "lyric_scale"
     )
 
-    val alpha by animateFloatAsState(
+    val rowAlpha by animateFloatAsState(
         targetValue = lyricAlphaForDistance(distance),
         animationSpec = if (noAnimation) snap() else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -235,7 +236,16 @@ internal fun SyncLyricLineItem(
         if (line.text.isEmpty() || result.layoutInput.text.isEmpty()) return@remember emptyList()
         line.words.map { word -> wordRects(result, word, charOffset) }
     }
-    val liveClock = if (isActive) clock else null
+    val liveClock = if (isActive && line.words.isNotEmpty()) clock else null
+    // A single LTR row needs only one scissor rectangle, even for a long CJK line.
+    // Keep the general path for wrapped, bidirectional and non-contiguous runs.
+    val linearSweep = remember(wordRectsByIndex, highlightPassed, line) {
+        highlightPassed && wordRectsByIndex.isNotEmpty() &&
+            line.words.none { it.isRtl() } && wordRectsByIndex.all { it.size == 1 } &&
+            wordRectsByIndex.zipWithNext().all { (a, b) ->
+                a[0].top == b[0].top && a[0].right <= b[0].right && b[0].left <= a[0].right + 1f
+            }
+    }
 
     val canHandleRowTap = LyricsInteractionPolicy.shouldAttachRowClick(
         hasSeekCallback = onSeek != null,
@@ -268,8 +278,9 @@ internal fun SyncLyricLineItem(
                 }
                 scaleX = scale
                 scaleY = scale
-            }
-            .alpha(alpha),
+                alpha = rowAlpha
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            },
         horizontalAlignment = columnAlignment
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -293,6 +304,16 @@ internal fun SyncLyricLineItem(
                                     line.words.getOrNull(activeWordIndex),
                                     now
                                 )
+                                if (activeWordIndex < 0) return@drawWithContent
+                                if (linearSweep) {
+                                    val first = wordRectsByIndex.first().first()
+                                    val current = wordRectsByIndex[activeWordIndex].first()
+                                    val end = if (sweepActiveWord) current.left + current.width * wordFill else current.right
+                                    clipRect(first.left, first.top, end, current.bottom) {
+                                        drawText(result, color = highlightInk)
+                                    }
+                                    return@drawWithContent
+                                }
                                 val litRects = sungRects(
                                     line = line,
                                     wordRectsByIndex = wordRectsByIndex,

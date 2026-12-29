@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Optional permission for auto-update installation from GitHub -->
@@ -32,6 +33,7 @@
                      tools:targetApi="s" />
 
     <queries>
+        <package android:name="com.android.systemui" />
         <intent>
             <action android:name="android.media.browse.MediaBrowserService" />
         </intent>
@@ -58,6 +60,7 @@
     </queries>
 
     <application
+        android:appCategory="audio"
         android:name=".RhythmApplication"
         android:allowBackup="true"
         android:usesCleartextTraffic="true"
@@ -143,7 +146,7 @@
         <receiver
             android:name=".infrastructure.widget.glance.RhythmLyricsWidgetReceiver"
             android:exported="true"
-            android:label="Rhythm Lyrics"
+            android:label="Rhythm CN Lyrics"
             android:enabled="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -157,7 +160,7 @@
         <receiver
             android:name=".infrastructure.widget.glance.RhythmCookieWidgetReceiver"
             android:exported="true"
-            android:label="Rhythm Cookie"
+            android:label="Rhythm CN Cookie"
             android:enabled="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -171,7 +174,7 @@
         <receiver
             android:name=".infrastructure.widget.glance.RhythmStatsWidgetReceiver"
             android:exported="true"
-            android:label="Rhythm Stats"
+            android:label="Rhythm CN Stats"
             android:enabled="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

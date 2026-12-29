@@ -4,6 +4,7 @@
  */
 
 package chromahub.rhythm.app.shared.presentation.components.bottomsheets
+import chromahub.rhythm.app.shared.presentation.outputLabel
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
@@ -507,10 +508,10 @@ private fun VolumeAndDeviceCard(
     )
 
     val typeDescription = when {
-        location?.id?.startsWith("bt_") == true -> "Bluetooth device"
-        location?.id == "wired_headset" -> "Wired headphones"
-        location?.id == "speaker" -> "Built-in speaker"
-        else -> "Audio device"
+        location?.id?.startsWith("bt_") == true -> stringResource(R.string.output_bluetooth_label)
+        location?.id == "wired_headset" -> stringResource(R.string.output_wired_label)
+        location?.id == "speaker" -> stringResource(R.string.output_builtin_label)
+        else -> stringResource(R.string.output_audio_label)
     }
 
     val primaryVariant = MaterialTheme.colorScheme.onPrimaryContainer
@@ -565,11 +566,11 @@ private fun VolumeAndDeviceCard(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = location.name,
+                            text = location.outputLabel(),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = primaryVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -663,7 +664,7 @@ private fun VolumeAndDeviceCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (useSystemVolume) "System Volume" else "App Volume",
+                        text = if (useSystemVolume) stringResource(R.string.settings_system_volume) else stringResource(R.string.output_app_level),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = primaryVariant
@@ -915,8 +916,8 @@ private fun PlaybackQuickSettingsCard(
                 description = {
                     val baseDesc = context.getString(R.string.settings_crossfade_desc)
                     val fullDesc = when {
-                        isOffloadEnforced -> "Unavailable in Lite Mode"
-                        isAudioOffloadActive && !crossfadeEnabled -> "Turns off Audio Offload when enabled"
+                        isOffloadEnforced -> stringResource(R.string.output_lite_unavailable)
+                        isAudioOffloadActive && !crossfadeEnabled -> stringResource(R.string.output_disable_offload)
                         else -> baseDesc
                     }
                     Text(text = fullDesc)
@@ -987,7 +988,7 @@ private fun PlaybackQuickSettingsCard(
                     title = {
                         Text(
                             text = if (appMode == "STREAMING") {
-                                "Go Mode"
+                                stringResource(R.string.output_go_mode)
                             } else {
                                 context.getString(R.string.settings_queue_playback_title)
                             }
@@ -996,7 +997,7 @@ private fun PlaybackQuickSettingsCard(
                     description = {
                         Text(
                             text = if (appMode == "STREAMING") {
-                                "Open Go settings for provider and streaming controls"
+                                stringResource(R.string.output_go_settings)
                             } else {
                                 context.getString(R.string.settings_queue_playback_desc)
                             }
@@ -1339,8 +1340,8 @@ private fun AudioEffectsCard(
                 description = {
                     val baseDesc = context.getString(R.string.settings_equalizer_desc)
                     val fullDesc = when {
-                        isOffloadEnforced -> "Unavailable in Lite Mode"
-                        isAudioOffloadActive && !equalizerEnabled -> "Turns off Audio Offload when enabled"
+                        isOffloadEnforced -> stringResource(R.string.output_lite_unavailable)
+                        isAudioOffloadActive && !equalizerEnabled -> stringResource(R.string.output_disable_offload)
                         else -> baseDesc
                     }
                     Text(text = fullDesc)
@@ -1373,8 +1374,8 @@ private fun AudioEffectsCard(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         val baseDesc = context.getString(R.string.bass_boost_desc)
                         val fullDesc = when {
-                            isOffloadEnforced -> "Unavailable in Lite Mode"
-                            isAudioOffloadActive && !bassBoostEnabled -> "Turns off Audio Offload when enabled"
+                            isOffloadEnforced -> stringResource(R.string.output_lite_unavailable)
+                            isAudioOffloadActive && !bassBoostEnabled -> stringResource(R.string.output_disable_offload)
                             else -> baseDesc
                         }
                         Text(text = fullDesc)
@@ -1434,8 +1435,8 @@ private fun AudioEffectsCard(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         val baseDesc = context.getString(R.string.virtualizer_desc)
                         val fullDesc = when {
-                            isOffloadEnforced -> "Unavailable in Lite Mode"
-                            isAudioOffloadActive && !virtualizerEnabled -> "Turns off Audio Offload when enabled"
+                            isOffloadEnforced -> stringResource(R.string.output_lite_unavailable)
+                            isAudioOffloadActive && !virtualizerEnabled -> stringResource(R.string.output_disable_offload)
                             else -> baseDesc
                         }
                         Text(text = fullDesc)

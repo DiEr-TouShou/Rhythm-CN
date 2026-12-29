@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
@@ -59,6 +60,13 @@ class AudioDeviceManager(private val context: Context) {
         const val DEVICE_BLUETOOTH_PREFIX = "bt_"
         const val DEVICE_USB_PREFIX = "usb_"
 
+        internal fun isBluetoothOutput(type: Int): Boolean = when (type) {
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_BROADCAST -> true
+            else -> false
+        }
+
         internal fun classifyDeviceType(deviceId: String): String = when {
             deviceId == DEVICE_SPEAKER -> "Speaker"
             deviceId == DEVICE_WIRED_HEADSET -> "Wired Headset"
@@ -68,8 +76,8 @@ class AudioDeviceManager(private val context: Context) {
         }
     }
     
-    // Add a flag to track if the device was manually selected by the user
-    private var isManuallySelected = false
+    // Allow the system output chooser time to apply a manual selection.
+    private var manualSelectionUntilMs = 0L
     
     // Receiver for audio becoming noisy events
     private val audioNoisyReceiver = object : android.content.BroadcastReceiver() {
@@ -192,7 +200,7 @@ class AudioDeviceManager(private val context: Context) {
      */
     fun refreshDevices(force: Boolean = false) {
         if (force) {
-            isManuallySelected = false
+            manualSelectionUntilMs = 0L
         }
         try {
             val devices = mutableListOf<PlaybackLocation>()
@@ -257,83 +265,25 @@ class AudioDeviceManager(private val context: Context) {
                 Log.e(TAG, "Error checking USB audio devices: ${e.message}", e)
             }
             
-            // Update the available devices - only if changed to avoid unnecessary UI updates
-            val currentDevices = _availableDevices.value
-            val devicesChanged = devices.size != currentDevices.size || 
-                !devices.map { it.id }.containsAll(currentDevices.map { it.id }) ||
-                !currentDevices.map { it.id }.containsAll(devices.map { it.id })
-                
-            if (devicesChanged) {
-                _availableDevices.value = devices
-                
-                // Handle current device selection
-                updateCurrentDeviceAfterRefresh(devices)
-            } else {
-                // Even if the device list hasn't changed, we should check if the active device has changed
-                if (!isManuallySelected || force) {
-                    if (force) isManuallySelected = false
-                    detectActiveDevice(devices)
-                }
-            }
+            _availableDevices.value = devices
+            if (devices.none { it.id == _currentDevice.value?.id }) manualSelectionUntilMs = 0L
+            if (android.os.SystemClock.elapsedRealtime() >= manualSelectionUntilMs) detectActiveDevice(devices)
         } catch (e: Exception) {
             Log.e(TAG, "Error refreshing audio devices: ${e.message}", e)
         }
     }
     
-    /**
-     * Update current device selection after refresh
-     */
-    private fun updateCurrentDeviceAfterRefresh(devices: List<PlaybackLocation>) {
-        try {
-            // Current device selection logic
-            val currentDeviceId = _currentDevice.value?.id
-            
-            // Check if current device is still available
-            val deviceStillAvailable = currentDeviceId != null && 
-                                      devices.any { it.id == currentDeviceId }
-            
-            if (!deviceStillAvailable) {
-                // Select a new device based on priority: Bluetooth > Wired > Speaker
-                val bluetoothDevice = devices.find { it.id.startsWith(DEVICE_BLUETOOTH_PREFIX) }
-                val wiredDevice = devices.find { it.id == DEVICE_WIRED_HEADSET }
-                val speakerDevice = devices.find { it.id == DEVICE_SPEAKER }
-                
-                val newDevice = bluetoothDevice ?: wiredDevice ?: speakerDevice
-                
-                if (newDevice != null) {
-                    _currentDevice.value = newDevice
-                    Log.d(TAG, "Previous device disconnected, switching to: ${newDevice.name}")
-                } else {
-                    _currentDevice.value = null
-                    Log.w(TAG, "No audio devices available")
-                }
-            } else if (deviceStillAvailable) {
-                // If the current device is still available, detect which one is actually active
-                detectActiveDevice(devices)
-            } else if (_currentDevice.value == null && devices.isNotEmpty()) {
-                // If no device is selected but devices are available, select one
-                val bluetoothDevice = devices.find { it.id.startsWith(DEVICE_BLUETOOTH_PREFIX) }
-                val wiredDevice = devices.find { it.id == DEVICE_WIRED_HEADSET }
-                val speakerDevice = devices.find { it.id == DEVICE_SPEAKER }
-                
-                val newDevice = bluetoothDevice ?: wiredDevice ?: speakerDevice
-                
-                if (newDevice != null) {
-                    _currentDevice.value = newDevice
-                    Log.d(TAG, "No device was selected, selecting: ${newDevice.name}")
-                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error updating current device: ${e.message}", e)
-            // Fallback to speaker if available
-            val speakerDevice = devices.find { it.id == DEVICE_SPEAKER }
-            if (speakerDevice != null) {
-                _currentDevice.value = speakerDevice
-                Log.d(TAG, "Fallback to speaker after error")
-            }
-        }
+    // A default MediaRouter route can represent Bluetooth as well as the phone speaker.
+    private fun mediaOutput(): AudioDeviceInfo? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        return runCatching { audioManager.getAudioDevicesForAttributes(attributes).firstOrNull() }
+            .getOrNull()
     }
-    
+
     /**
      * Check if a wired headset is connected
      */
@@ -349,65 +299,28 @@ class AudioDeviceManager(private val context: Context) {
      */
     private fun detectActiveDevice(devices: List<PlaybackLocation>) {
         try {
-            // If the device was manually selected by the user, respect that choice
-            // but reset the flag after 10 seconds to allow auto-detection again
-            if (isManuallySelected) {
-                Log.d(TAG, "Skipping auto-detection because device was manually selected")
-                
-                // Reset the manual selection flag after 10 seconds
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    Log.d(TAG, "Resetting manual selection flag")
-                    isManuallySelected = false
-                }, 10000) // 10 seconds
-                
-                return
+            val route = mediaOutput()
+            val speaker = devices.first { it.id == DEVICE_SPEAKER }
+            val wired = devices.find { it.id == DEVICE_WIRED_HEADSET }
+            val usb = devices.find { it.id.startsWith(DEVICE_USB_PREFIX) }
+            val active = when {
+                route == null -> usb ?: devices.firstOrNull {
+                    it.id.startsWith("${DEVICE_BLUETOOTH_PREFIX}active_")
+                } ?: wired
+                isBluetoothOutput(route.type) -> devices.find {
+                    it.id == "${DEVICE_BLUETOOTH_PREFIX}active_${route.id}"
+                } ?: devices.find {
+                    it.id.startsWith(DEVICE_BLUETOOTH_PREFIX) && it.name == route.productName.toString()
+                } ?: findActiveBluetoothDevice(devices)
+                route.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    route.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> wired
+                route.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    route.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                    route.type == AudioDeviceInfo.TYPE_USB_ACCESSORY ->
+                    devices.find { it.id == "$DEVICE_USB_PREFIX${route.id}" } ?: usb
+                else -> speaker
             }
-            
-            val isUsbActive = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
-                (it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY) && it.isSink
-            }
-
-            // First check if Bluetooth is active
-            val isBluetoothActive = isBluetoothActive()
-            
-            // Then check if wired headset is connected
-            val isWiredHeadsetActive = isWiredHeadsetConnected()
-
-            val mediaRouterSelectedRoute = try {
-                androidx.mediarouter.media.MediaRouter.getInstance(context).selectedRoute
-            } catch (_: Exception) { null }
-            
-            // Determine the active device based on the checks
-            val activeDevice = when {
-                mediaRouterSelectedRoute != null && mediaRouterSelectedRoute.isDefault && !isWiredHeadsetActive && !isUsbActive -> {
-                    devices.find { it.id == DEVICE_SPEAKER }
-                }
-                isUsbActive -> {
-                    devices.find { it.id.startsWith(DEVICE_USB_PREFIX) }
-                }
-                isBluetoothActive -> {
-                    // Try to find the actually connected Bluetooth device
-                    findActiveBluetoothDevice(devices) ?: 
-                    // Fallback to any Bluetooth device in our list
-                    devices.find { it.id.startsWith(DEVICE_BLUETOOTH_PREFIX) }
-                }
-                isWiredHeadsetActive -> {
-                    // Find the wired headset device
-                    devices.find { it.id == DEVICE_WIRED_HEADSET }
-                }
-                else -> {
-                    // Default to speaker
-                    devices.find { it.id == DEVICE_SPEAKER }
-                }
-            }
-            
-            // Update current device if it's different from what we detected
-            activeDevice?.let { device ->
-                if (_currentDevice.value?.id != device.id) {
-                    Log.d(TAG, "Detected active device change: ${_currentDevice.value?.name ?: "None"} -> ${device.name}")
-                    _currentDevice.value = device
-                }
-            }
+            _currentDevice.value = active ?: speaker
         } catch (e: Exception) {
             Log.e(TAG, "Error detecting active device: ${e.message}", e)
         }
@@ -423,7 +336,7 @@ class AudioDeviceManager(private val context: Context) {
         _currentDevice.value = device
         
         // Mark as manually selected by the user
-        isManuallySelected = true
+        manualSelectionUntilMs = android.os.SystemClock.elapsedRealtime() + 10_000L
         
         // Show the system output switcher dialog instead of manually handling audio routing
         showOutputSwitcherDialog()
@@ -1336,71 +1249,33 @@ class AudioDeviceManager(private val context: Context) {
     
     /**
      * Get a list of connected Bluetooth audio devices
-     * @return List of device name and address pairs
+     * @return Device names paired with a local output identifier or a paired device address
      */
     private fun getConnectedBluetoothDevices(): List<Pair<String, String>> {
         val devices = mutableListOf<Pair<String, String>>()
         
         try {
-            // Check if Bluetooth is enabled
-            if (bluetoothAdapter == null) {
-                Log.d(TAG, "Bluetooth adapter is null")
-                return emptyList()
-            }
-            
-            if (!bluetoothAdapter.isEnabled) {
-                Log.d(TAG, "Bluetooth is not enabled")
-                return emptyList()
-            }
-            
-            // Check for required permissions
-            val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // For Android 12+, we need BLUETOOTH_CONNECT permission
-                context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-            } else {
-                // For older Android versions, check BLUETOOTH permission
-                context.checkSelfPermission(Manifest.permission.BLUETOOTH) == PackageManager.PERMISSION_GRANTED
-            }
-            
-            if (!hasPermission) {
-                Log.w(TAG, "Missing required Bluetooth permissions")
-                return emptyList()
-            }
-            
-            // Set to track device names to avoid duplicates
+            // AudioManager exposes connected output ports without access to paired devices.
             val deviceNameSet = mutableSetOf<String>()
-            
-            // Get active Bluetooth devices from AudioManager first (more reliable for currently active devices)
-            try {
-                val audioDevices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                val activeBluetoothDevices = audioDevices.filter { 
-                    (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || 
-                     it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) && 
-                    it.isSink
-                }
-                
-                for (device in activeBluetoothDevices) {
-                    val deviceName = device.productName?.toString() ?: "Bluetooth Audio"
-                    
-                    // Skip if we already have a similar device name
-                    if (isDuplicateDeviceName(deviceName, deviceNameSet)) {
-                        Log.d(TAG, "Skipping duplicate active Bluetooth device: $deviceName")
-                        continue
-                    }
-                    
-                    // Add to our tracking set
-                    deviceNameSet.add(deviceName.lowercase())
-                    
-                    // Create a unique ID that includes "active" to prioritize this device
-                    val deviceId = "${DEVICE_BLUETOOTH_PREFIX}active_${deviceName.replace(" ", "_").lowercase()}"
-                    
-                    devices.add(Pair(deviceName, deviceId))
-                    Log.d(TAG, "Found active Bluetooth device via AudioManager: $deviceName")
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error getting active audio devices from AudioManager: ${e.message}", e)
+            val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .filter { it.isSink && isBluetoothOutput(it.type) }
+                .sortedBy { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+            for (output in outputs) {
+                val name = output.productName?.toString()?.takeIf { it.isNotBlank() && it != Build.MODEL }
+                    ?: context.getString(chromahub.rhythm.app.R.string.output_bluetooth_label)
+                if (!deviceNameSet.add(name.lowercase())) continue
+                devices.add(name to "active_${output.id}")
             }
-            
+
+            // Only the optional paired-device lookup needs Bluetooth permission.
+            val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Manifest.permission.BLUETOOTH_CONNECT
+            } else {
+                Manifest.permission.BLUETOOTH
+            }
+            if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED ||
+                bluetoothAdapter?.isEnabled != true) return devices
+
             // Get bonded devices safely
             val bondedDevices = try {
                 bluetoothAdapter.bondedDevices ?: emptySet()
@@ -1446,40 +1321,11 @@ class AudioDeviceManager(private val context: Context) {
                     }
                     
                     if (deviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO) {
-                        devices.add(Pair(deviceName, "${DEVICE_BLUETOOTH_PREFIX}${deviceAddress}"))
+                        devices.add(deviceName to deviceAddress)
                         Log.d(TAG, "Found Bluetooth audio device: $deviceName")
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error processing Bluetooth device: ${e.message}", e)
-                }
-            }
-            
-            // Alternative approach using AudioManager (Android 6.0+) if we haven't found any devices yet
-            if (devices.isEmpty()) {
-                try {
-                    val audioDevices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                    for (device in audioDevices) {
-                        if (device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                            device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-                            // For Bluetooth devices from AudioManager, we don't have the address
-                            // So we'll use a unique identifier based on the product name
-                            val deviceName = device.productName?.toString() ?: "Bluetooth Audio"
-                            
-                            // Skip if we already have a similar device name
-                            if (isDuplicateDeviceName(deviceName, deviceNameSet)) {
-                                continue
-                            }
-                            
-                            // Add to our tracking set
-                            deviceNameSet.add(deviceName.lowercase())
-                            
-                            val deviceId = "${DEVICE_BLUETOOTH_PREFIX}audio_${deviceName.replace(" ", "_").lowercase()}"
-                            devices.add(Pair(deviceName, deviceId))
-                            Log.d(TAG, "Found Bluetooth audio device via AudioManager: $deviceName")
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error getting audio devices from AudioManager: ${e.message}", e)
                 }
             }
             
@@ -1575,37 +1421,9 @@ class AudioDeviceManager(private val context: Context) {
      */
     fun isBluetoothActive(): Boolean {
         try {
+            mediaOutput()?.let { return isBluetoothOutput(it.type) }
             val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            val hasBtSink = devices.any { 
-                (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || 
-                 it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))) && 
-                it.isSink
-            }
-            if (!hasBtSink) return false
-
-            try {
-                val mediaRouter = androidx.mediarouter.media.MediaRouter.getInstance(context)
-                val selectedRoute = mediaRouter.selectedRoute
-                if (selectedRoute.isDefault) {
-                    Log.d(TAG, "Bluetooth device present, but MediaRouter selectedRoute is default speaker")
-                    return false
-                }
-            } catch (_: Exception) {}
-
-            val isA2dpOn = devices.any {
-                (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                 it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))) &&
-                it.isSink
-            }
-            if (!isA2dpOn) {
-                Log.d(TAG, "Bluetooth device present, but no active Bluetooth audio sink found")
-                return false
-            }
-
-            Log.d(TAG, "Bluetooth active check: true")
-            return true
+            return devices.any { it.isSink && isBluetoothOutput(it.type) }
         } catch (e: Exception) {
             Log.e(TAG, "Error checking Bluetooth active status: ${e.message}", e)
             return false

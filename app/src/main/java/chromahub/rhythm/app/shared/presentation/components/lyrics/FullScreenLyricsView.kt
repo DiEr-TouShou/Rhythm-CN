@@ -553,7 +553,7 @@ fun FullScreenLyricsView(
                                     // Display Current Offset
                                     val offsetSeconds = manualSyncOffsetMs / 1000f
                                     Text(
-                                        text = String.format(Locale.ROOT, "%+.1fs", offsetSeconds),
+                                        text = stringResource(R.string.lyrics_offset_seconds, String.format(Locale.ROOT, "%+.1f", offsetSeconds)),
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontWeight = FontWeight.ExtraBold,
                                             color = MaterialTheme.colorScheme.primary
@@ -1274,7 +1274,7 @@ fun FullScreenLyricsView(
                                     // Display Current Offset
                                     val offsetSeconds = manualSyncOffsetMs / 1000f
                                     Text(
-                                        text = String.format(Locale.ROOT, "%+.1fs", offsetSeconds),
+                                        text = stringResource(R.string.lyrics_offset_seconds, String.format(Locale.ROOT, "%+.1f", offsetSeconds)),
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontWeight = FontWeight.ExtraBold,
                                             color = MaterialTheme.colorScheme.primary

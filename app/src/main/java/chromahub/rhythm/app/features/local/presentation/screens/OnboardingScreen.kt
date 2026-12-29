@@ -3709,7 +3709,6 @@ private fun FolderManagementCard(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val currentFolders = if (isBlacklistMode) blacklistedFolders else whitelistedFolders
-    val currentModeLabel = if (isBlacklistMode) "Blacklist" else "Whitelist"
 
     val folderItems = buildList {
         add(
@@ -3725,7 +3724,7 @@ private fun FolderManagementCard(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         ExpressiveButtonGroup(
-                            items = listOf("Blacklist", "Whitelist"),
+                            items = listOf(context.getString(R.string.scan_filter_blacklist), context.getString(R.string.scan_filter_whitelist)),
                             selectedIndex = if (isBlacklistMode) 0 else 1,
                             onItemClick = { index ->
                                 HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
@@ -3745,9 +3744,9 @@ private fun FolderManagementCard(
                 description = {
                     Text(
                         if (isBlacklistMode) {
-                            "Select folders to block from library"
+                            context.getString(R.string.scan_filter_exclude)
                         } else {
-                            "Select folders to include in library"
+                            context.getString(R.string.scan_filter_include)
                         }
                     )
                 },
@@ -3920,7 +3919,7 @@ private fun AudioPlaybackSettingsCard(
                 title = { Text(context.getString(R.string.settings_skip_silence)) },
                 description = {
                     Text(
-                        if (isAudioOffloadActive) "Disabled while Audio Offload is active" else context.getString(R.string.settings_skip_silence_desc)
+                        if (isAudioOffloadActive) context.getString(R.string.onboarding_offload_disabled) else context.getString(R.string.settings_skip_silence_desc)
                     )
                 },
                 trailingContent = {
@@ -7883,8 +7882,8 @@ private fun GestureSettingsCards(
             items = listOf(
                 onboardingToggleItem(
                     MaterialSymbolIcon("touch_app", filled = true),
-                    "Haptic Feedback",
-                    "Enable vibration feedback for interactions",
+                    context.getString(R.string.settings_haptic_feedback),
+                    context.getString(R.string.onboarding_vibration_desc),
                     hapticFeedbackEnabled,
                     onHapticFeedbackChange
                 )
@@ -9458,15 +9457,15 @@ private fun IntegrationsSettingsCards(
         }
 
     val apiItems = buildList {
-        val appleCanvasDesc = "Dynamic animated album artwork - " + when (appleCanvasNetworkMode) {
-            chromahub.rhythm.app.shared.data.model.CanvasNetworkMode.WIFI_ONLY -> "Only on Wi-Fi"
-            chromahub.rhythm.app.shared.data.model.CanvasNetworkMode.BOTH -> "Wi-Fi & Cellular"
+        val networkLabel = when (appleCanvasNetworkMode) {
+            chromahub.rhythm.app.shared.data.model.CanvasNetworkMode.WIFI_ONLY -> context.getString(R.string.api_apple_canvas_wifi)
+            chromahub.rhythm.app.shared.data.model.CanvasNetworkMode.BOTH -> context.getString(R.string.api_apple_canvas_both)
         }
         add(
             onboardingToggleItem(
                 null,
-                "Apple Music Motion Canvas",
-                appleCanvasDesc,
+                context.getString(R.string.api_apple_motion_canvas),
+                context.getString(R.string.api_apple_motion_canvas_desc, networkLabel),
                 appleCanvasEnabled,
                 onAppleCanvasChange,
                 onAppleCanvasConfigure

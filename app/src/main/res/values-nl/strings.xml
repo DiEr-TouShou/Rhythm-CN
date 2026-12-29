@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">Thuis</string>
     <string name="library">Bibliotheek</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">Bedieningselementen voor het afspelen van media</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">Rhythm Muziek - Regel het afspelen met 9 responsieve lay-outs, Material 3 ontwerp en realtime statusupdates</string>
-    <string name="widget_name_glance">Rhythm Muziek</string>
+    <string name="widget_name_glance">Rhythm CN Muziek</string>
     <string name="unknown_artist">Onbekende kunstenaar</string>
     <string name="play_pause">Afspelen/pauzeren</string>
     <!-- Widget Settings -->
@@ -301,7 +301,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">Uitgeschakeld</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">Instellingen</string>
     <string name="home_no_featured_albums">Geen aanbevolen albums</string>
     <string name="home_no_featured_albums_desc">Voeg enkele albums toe aan je bibliotheek om aanbevolen inhoud te bekijken</string>
@@ -401,7 +401,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">Afwijzen</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">Thuis</string>
     <string name="common_library">Bibliotheek</string>
     <!-- Splash/Loading -->
@@ -880,7 +880,7 @@
     <string name="cd_no_song_playing">Er wordt geen nummer afgespeeld</string>
     <string name="cd_search">Zoeken</string>
     <string name="cd_view_all">Bekijk alles</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">Verwijderen uit afspeellijst</string>
     <string name="cd_change_language">Taal wijzigen</string>
     <string name="cd_open_settings">Openen</string>

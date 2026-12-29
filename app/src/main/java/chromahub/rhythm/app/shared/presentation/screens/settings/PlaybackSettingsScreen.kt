@@ -59,6 +59,7 @@ fun PlaybackSettingsScreen(
     val musicViewModel: MusicViewModel = rememberMusicViewModel()
 
     val replayGain by appSettings.replayGain.collectAsState()
+    val restartPrevious by appSettings.restartPrevious.collectAsState()
     val skipSilenceEnabled by appSettings.skipSilenceEnabled.collectAsState()
     val repeatModePersistence by appSettings.repeatModePersistence.collectAsState()
     val shuffleModePersistence by appSettings.shuffleModePersistence.collectAsState()
@@ -156,6 +157,13 @@ fun PlaybackSettingsScreen(
                         description = context.getString(R.string.use_default_playback_speed_desc),
                         toggleState = useDefaultPlaybackSpeed,
                         onToggleChange = { appSettings.setUseDefaultPlaybackSpeed(it) }
+                    ),
+                    SettingItem(
+                        icon = MaterialSymbolIcon("skip_previous", filled = true),
+                        title = context.getString(R.string.previous_restart),
+                        description = context.getString(R.string.previous_restart_hint),
+                        toggleState = restartPrevious,
+                        onToggleChange = appSettings::setRestartPrevious
                     ),
                     SettingItem(
                         icon = MaterialSymbolIcon("pace", filled = true),

@@ -143,7 +143,7 @@ fun AutoEQSuggestionDialog(
             // Status message: only displayed when an existing AutoEQ profile is ready to apply
             if (savedDevice.autoEQProfileName != null) {
                 Text(
-                    text = "This device has an AutoEQ profile configured. Would you like to apply it now?",
+                    text = stringResource(R.string.autoeq_apply_existing),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

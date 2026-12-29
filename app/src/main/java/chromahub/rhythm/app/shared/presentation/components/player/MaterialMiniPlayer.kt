@@ -5,6 +5,7 @@
 
 package chromahub.rhythm.app.shared.presentation.components.player
 
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -640,7 +641,7 @@ fun MaterialMiniPlayer(
                                     Spacer(modifier = Modifier.height(2.dp))
 
                                     Text(
-                                        text = song.artist,
+                                        text = song.artist.artistLabel(),
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             fontSize = 12.sp
                                         ),
@@ -850,7 +851,7 @@ fun MaterialMiniPlayer(
                                 ) {
                                     if (song != null) {
                                         AutoScrollingTextOnDemand(
-                                            text = song.artist,
+                                            text = song.artist.artistLabel(),
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 fontWeight = FontWeight.Medium,
                                                 fontSize = if (isCompactHeight) 11.sp else 13.sp

@@ -386,7 +386,7 @@ fun CacheManagementSettingsScreen(onBackClick: () -> Unit) {
                                 )
                             }
                             Text(
-                                text = context.getString(R.string.cache_total_size) + " / ${String.format(Locale.getDefault(), "%.1f", maxCacheSize / (1024f * 1024f))} MB",
+                                text = context.getString(R.string.cache_limit_summary, String.format(Locale.getDefault(), "%.1f", maxCacheSize / (1024f * 1024f))),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -473,7 +473,13 @@ fun CacheManagementSettingsScreen(onBackClick: () -> Unit) {
                                         },
                                         title = {
                                             Text(
-                                                text = entry.key,
+                                                text = when (entry.key) {
+                                                    "Internal Cache (Other)" -> context.getString(R.string.cache_internal_other)
+                                                    "Album Artwork Cache" -> context.getString(R.string.cache_album_artwork)
+                                                    "Embedded Artwork (App Data)" -> context.getString(R.string.cache_embedded_art)
+                                                    "External Cache" -> context.getString(R.string.cache_external_storage)
+                                                    else -> entry.key
+                                                },
                                                 style = MaterialTheme.typography.titleSmall,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,

@@ -5,6 +5,8 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.displayTitle
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -799,7 +801,7 @@ fun PlaylistDetailScreen(
     }
 
     CollapsibleHeaderScreen(
-        title = playlist.name,
+        title = playlist.displayTitle(),
         containerColor = MaterialTheme.colorScheme.background,
         showBackButton = true,
         onBackClick = {
@@ -826,11 +828,11 @@ fun PlaylistDetailScreen(
                         },
                         content = {
                             val sortText = when (currentPlaylistSort) {
-                                PlaylistSortOrder.TITLE_ASC, PlaylistSortOrder.TITLE_DESC -> "Title"
-                                PlaylistSortOrder.ARTIST_ASC, PlaylistSortOrder.ARTIST_DESC -> "Artist"
-                                PlaylistSortOrder.ALBUM_ASC, PlaylistSortOrder.ALBUM_DESC -> "Album"
-                                PlaylistSortOrder.DURATION_ASC, PlaylistSortOrder.DURATION_DESC -> "Duration"
-                                PlaylistSortOrder.DATE_ADDED_ASC, PlaylistSortOrder.DATE_ADDED_DESC -> "Date Added"
+                                PlaylistSortOrder.TITLE_ASC, PlaylistSortOrder.TITLE_DESC -> context.getString(R.string.library_sort_title)
+                                PlaylistSortOrder.ARTIST_ASC, PlaylistSortOrder.ARTIST_DESC -> context.getString(R.string.library_sort_artist)
+                                PlaylistSortOrder.ALBUM_ASC, PlaylistSortOrder.ALBUM_DESC -> context.getString(R.string.library_sort_album)
+                                PlaylistSortOrder.DURATION_ASC, PlaylistSortOrder.DURATION_DESC -> context.getString(R.string.sort_duration)
+                                PlaylistSortOrder.DATE_ADDED_ASC, PlaylistSortOrder.DATE_ADDED_DESC -> context.getString(R.string.library_sort_date_added)
                             }
                             val sortArrowIcon = when (currentPlaylistSort) {
                                 PlaylistSortOrder.TITLE_ASC, PlaylistSortOrder.ARTIST_ASC, PlaylistSortOrder.ALBUM_ASC,
@@ -853,7 +855,7 @@ fun PlaylistDetailScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Icon(
                                     imageVector = sortArrowIcon,
-                                    contentDescription = if (currentPlaylistSort.name.endsWith("_ASC")) "Ascending" else "Descending",
+                                    contentDescription = if (currentPlaylistSort.name.endsWith("_ASC")) stringResource(R.string.sort_order_ascending) else stringResource(R.string.sort_order_descending),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -931,7 +933,7 @@ fun PlaylistDetailScreen(
                     if (playlist.songs.isNotEmpty()) {
                         add(
                             RhythmMenuItem(
-                                title = if (isMultiSelectMode) "Cancel selection" else "Select songs",
+                                title = context.getString(if (isMultiSelectMode) R.string.library_bottom_bar_cancel_selection else R.string.library_bottom_bar_select_songs),
                                 icon = if (isMultiSelectMode) RhythmIcons.Close else MaterialSymbolIcon("check_box"),
                                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
                                 iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1655,14 +1657,7 @@ fun PlaylistDetailScreen(
                         if (filteredSongs.isNotEmpty()) {
                             item {
                                 val totalDurationMs = filteredSongs.sumOf { it.duration }
-                                val durationSeconds = totalDurationMs / 1000
-                                val hours = durationSeconds / 3600
-                                val minutes = (durationSeconds % 3600) / 60
-                                val timeText = when {
-                                    hours > 0 && minutes > 0 -> "$hours hr $minutes mins"
-                                    hours > 0 -> "$hours hr"
-                                    else -> "$minutes mins"
-                                }
+                                val timeText = playlistDurationLabel(totalDurationMs)
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1670,7 +1665,7 @@ fun PlaylistDetailScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
-                                        text = if (filteredSongs.size == 1) "1 song • $timeText" else "${filteredSongs.size} songs • $timeText",
+                                        text = "${pluralStringResource(R.plurals.settings_count_songs, filteredSongs.size, filteredSongs.size)} • $timeText",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -2051,7 +2046,7 @@ fun PlaylistDetailScreen(
                             ) {
                                 Icon(
                                     imageVector = if (isMultiSelectMode) RhythmIcons.Close else MaterialSymbolIcon("check_box"),
-                                    contentDescription = if (isMultiSelectMode) "Cancel selection" else "Select songs",
+                                    contentDescription = context.getString(if (isMultiSelectMode) R.string.library_bottom_bar_cancel_selection else R.string.library_bottom_bar_select_songs),
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -2148,14 +2143,7 @@ fun PlaylistDetailScreen(
                 if (filteredSongs.isNotEmpty()) {
                     item {
                         val totalDurationMs = filteredSongs.sumOf { it.duration }
-                        val durationSeconds = totalDurationMs / 1000
-                        val hours = durationSeconds / 3600
-                        val minutes = (durationSeconds % 3600) / 60
-                        val timeText = when {
-                            hours > 0 && minutes > 0 -> "$hours hr $minutes mins"
-                            hours > 0 -> "$hours hr"
-                            else -> "$minutes mins"
-                        }
+                        val timeText = playlistDurationLabel(totalDurationMs)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2163,7 +2151,7 @@ fun PlaylistDetailScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = if (filteredSongs.size == 1) "1 song • $timeText" else "${filteredSongs.size} songs • $timeText",
+                                text = "${pluralStringResource(R.plurals.settings_count_songs, filteredSongs.size, filteredSongs.size)} • $timeText",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -3007,7 +2995,7 @@ fun PlaylistSongItem(
                         QualityChip(label = qualityLabel, highlighted = isCurrentSong && !isSelected)
                     }
                     Text(
-                        text = song.artist,
+                        text = song.artist.artistLabel(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = artistColor,
                         maxLines = 1,
@@ -3133,5 +3121,17 @@ private fun groupedPlaylistDetailItemShape(index: Int, totalCount: Int): Rounded
             bottomEnd = 24.dp
         )
         else -> RoundedCornerShape(6.dp)
+    }
+}
+
+@Composable
+internal fun playlistDurationLabel(durationMs: Long): String {
+    val totalMinutes = durationMs / 60000
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    return when {
+        hours == 0L -> stringResource(R.string.library_duration_m, minutes)
+        minutes == 0L -> stringResource(R.string.library_duration_h, hours)
+        else -> stringResource(R.string.library_duration_hm, hours, minutes)
     }
 }

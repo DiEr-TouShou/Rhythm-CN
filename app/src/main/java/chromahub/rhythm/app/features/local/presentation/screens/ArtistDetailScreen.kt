@@ -7,6 +7,7 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import androidx.compose.ui.res.pluralStringResource
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.ui.theme.ActiveItemShape
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -544,7 +545,7 @@ fun ArtistDetailScreen(
                                 val songsCount = rawArtistSongs.size.takeIf { it > 0 } ?: artist?.numberOfTracks ?: 0
                                 val albumsCount = artistAlbums.size.takeIf { it > 0 } ?: artist?.numberOfAlbums ?: 0
                                 val detailsText = buildString {
-                                    append("$albumsCount albums • $songsCount tracks")
+                                    append("${pluralStringResource(R.plurals.settings_count_albums, albumsCount, albumsCount)} • ${pluralStringResource(R.plurals.settings_count_songs, songsCount, songsCount)}")
                                     if (totalDuration > 0) {
                                         append(" • ${formatDuration(totalDuration, useHoursFormat)}")
                                     }
@@ -794,7 +795,7 @@ fun ArtistDetailScreen(
                         val songsCount = rawArtistSongs.size.takeIf { it > 0 } ?: artist?.numberOfTracks ?: 0
                         val albumsCount = artistAlbums.size.takeIf { it > 0 } ?: artist?.numberOfAlbums ?: 0
                         val detailsText = buildString {
-                            append("$albumsCount albums • $songsCount tracks")
+                            append("${pluralStringResource(R.plurals.settings_count_albums, albumsCount, albumsCount)} • ${pluralStringResource(R.plurals.settings_count_songs, songsCount, songsCount)}")
                             if (totalDuration > 0) {
                                 append(" • ${formatDuration(totalDuration, useHoursFormat)}")
                             }
@@ -1477,7 +1478,7 @@ private fun ArtistAlbumCard(
                 Spacer(modifier = Modifier.height(2.dp))
                 
                 Text(
-                    text = "${album.numberOfSongs} ${if (album.numberOfSongs == 1) "song" else "songs"}${if (album.year > 0) " • ${album.year}" else ""}",
+                    text = "${pluralStringResource(R.plurals.settings_count_songs, album.numberOfSongs, album.numberOfSongs)}${if (album.year > 0) " • ${album.year}" else ""}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

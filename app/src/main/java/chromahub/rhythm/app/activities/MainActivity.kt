@@ -617,61 +617,57 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
 
-                            val scanLabelText = remember(isStreamingMode, scanProgress.stage, streamingSyncProgress.stage, streamingServiceName) {
-                                if (isStreamingMode) {
-                                    when (streamingSyncProgress.stage) {
-                                        StreamingSyncStage.Syncing -> "Syncing $streamingServiceName"
-                                        StreamingSyncStage.Complete -> "$streamingServiceName Updated"
-                                        StreamingSyncStage.Error -> "Sync Error"
-                                        StreamingSyncStage.Idle -> streamingServiceName
-                                    }
-                                } else {
-                                    when (scanProgress.stage) {
-                                        is ScanPhase.Songs -> "Scanning Music Library"
-                                        is ScanPhase.Incremental, is ScanPhase.SavingDb -> "Updating Music Library"
-                                        is ScanPhase.Complete -> "Music Library Updated"
-                                        is ScanPhase.Error -> "Scan Error"
-                                        is ScanPhase.PermissionDenied -> "Permission Required"
-                                        else -> "Music Library"
-                                    }
+                            val scanLabelText = if (isStreamingMode) {
+                                when (streamingSyncProgress.stage) {
+                                    StreamingSyncStage.Syncing -> stringResource(R.string.scan_chip_sync, streamingServiceName)
+                                    StreamingSyncStage.Complete -> stringResource(R.string.scan_chip_updated, streamingServiceName)
+                                    StreamingSyncStage.Error -> stringResource(R.string.scan_chip_sync_error)
+                                    StreamingSyncStage.Idle -> streamingServiceName
+                                }
+                            } else {
+                                when (scanProgress.stage) {
+                                    is ScanPhase.Songs -> stringResource(R.string.scan_chip_scanning)
+                                    is ScanPhase.Incremental, is ScanPhase.SavingDb -> stringResource(R.string.scan_chip_updating)
+                                    is ScanPhase.Complete -> stringResource(R.string.scan_chip_done)
+                                    is ScanPhase.Error -> stringResource(R.string.scan_chip_error)
+                                    is ScanPhase.PermissionDenied -> stringResource(R.string.scan_chip_permission)
+                                    else -> stringResource(R.string.scan_chip_library)
                                 }
                             }
 
-                            val scanStatusText = remember(isStreamingMode, scanProgress, streamingSyncProgress) {
-                                if (isStreamingMode) {
-                                    when (streamingSyncProgress.stage) {
-                                        StreamingSyncStage.Idle -> "Initializing..."
-                                        StreamingSyncStage.Syncing -> {
-                                            if (streamingSyncProgress.total > 0) {
-                                                if (streamingSyncProgress.songsCount > 0) {
-                                                    "${streamingSyncProgress.current} of ${streamingSyncProgress.total} albums (${streamingSyncProgress.songsCount} songs)"
-                                                } else {
-                                                    "${streamingSyncProgress.current} of ${streamingSyncProgress.total} albums"
-                                                }
-                                            } else if (streamingSyncProgress.songsCount > 0) {
-                                                "${streamingSyncProgress.songsCount} songs synced"
-                                            } else {
-                                                "Fetching library..."
-                                            }
-                                        }
-                                        StreamingSyncStage.Complete -> {
+                            val scanStatusText = if (isStreamingMode) {
+                                when (streamingSyncProgress.stage) {
+                                    StreamingSyncStage.Idle -> stringResource(R.string.scan_chip_initializing)
+                                    StreamingSyncStage.Syncing -> {
+                                        if (streamingSyncProgress.total > 0) {
                                             if (streamingSyncProgress.songsCount > 0) {
-                                                "${streamingSyncProgress.songsCount} songs up to date"
+                                                stringResource(R.string.scan_chip_albums_songs, streamingSyncProgress.current, streamingSyncProgress.total, streamingSyncProgress.songsCount)
                                             } else {
-                                                "Up to date"
+                                                stringResource(R.string.scan_chip_albums, streamingSyncProgress.current, streamingSyncProgress.total)
                                             }
+                                        } else if (streamingSyncProgress.songsCount > 0) {
+                                            stringResource(R.string.scan_chip_synced, streamingSyncProgress.songsCount)
+                                        } else {
+                                            stringResource(R.string.scan_chip_fetching)
                                         }
-                                        StreamingSyncStage.Error -> "Failed to sync library"
                                     }
-                                } else {
-                                    when (scanProgress.stage) {
-                                        is ScanPhase.Idle -> "Initializing..."
-                                        is ScanPhase.Songs, is ScanPhase.Incremental -> "${scanProgress.current} of ${scanProgress.total} tracks"
-                                        is ScanPhase.SavingDb -> "Saving changes..."
-                                        is ScanPhase.Complete -> "Up to date"
-                                        is ScanPhase.Error -> "Failed to scan files"
-                                        is ScanPhase.PermissionDenied -> "Storage permission required"
+                                    StreamingSyncStage.Complete -> {
+                                        if (streamingSyncProgress.songsCount > 0) {
+                                            stringResource(R.string.scan_chip_songs_current, streamingSyncProgress.songsCount)
+                                        } else {
+                                            stringResource(R.string.scan_chip_current)
+                                        }
                                     }
+                                    StreamingSyncStage.Error -> stringResource(R.string.scan_chip_sync_failed)
+                                }
+                            } else {
+                                when (scanProgress.stage) {
+                                    is ScanPhase.Idle -> stringResource(R.string.scan_chip_initializing)
+                                    is ScanPhase.Songs, is ScanPhase.Incremental -> stringResource(R.string.scan_chip_tracks, scanProgress.current, scanProgress.total)
+                                    is ScanPhase.SavingDb -> stringResource(R.string.scan_chip_saving)
+                                    is ScanPhase.Complete -> stringResource(R.string.scan_chip_current)
+                                    is ScanPhase.Error -> stringResource(R.string.scan_chip_failed)
+                                    is ScanPhase.PermissionDenied -> stringResource(R.string.scan_chip_storage)
                                 }
                             }
 

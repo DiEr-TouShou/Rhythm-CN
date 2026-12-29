@@ -82,6 +82,7 @@ import chromahub.rhythm.app.shared.presentation.components.common.rememberExpres
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.lyrics.LyricsShareCardRenderer
+import java.time.Month
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -236,12 +237,18 @@ internal fun ReRhythmMinutesSlide(reRhythm: ReRhythm, palette: StoryPalette, pau
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Jan", style = StoryStyles.label(12, footerInk))
+                    Text(
+                        text = Month.JANUARY.getDisplayName(JavaTextStyle.SHORT, Locale.getDefault()),
+                        style = StoryStyles.label(12, footerInk)
+                    )
                     Text(
                         text = stringResource(R.string.recap_minutes_peak, monthShortName(peakIndex)),
                         style = StoryStyles.label(12, accent, FontWeight.SemiBold)
                     )
-                    Text("Dec", style = StoryStyles.label(12, footerInk))
+                    Text(
+                        text = Month.DECEMBER.getDisplayName(JavaTextStyle.SHORT, Locale.getDefault()),
+                        style = StoryStyles.label(12, footerInk)
+                    )
                 }
             }
         }

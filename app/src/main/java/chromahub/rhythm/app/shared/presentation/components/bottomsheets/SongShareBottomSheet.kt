@@ -7,6 +7,7 @@
 
 package chromahub.rhythm.app.shared.presentation.components.bottomsheets
 
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -330,7 +331,7 @@ fun SongShareBottomSheet(
                         modifier = Modifier.fillMaxWidth()
                     )
                     MarqueeText(
-                        text = song.artist,
+                        text = song.artist.artistLabel(),
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         ),

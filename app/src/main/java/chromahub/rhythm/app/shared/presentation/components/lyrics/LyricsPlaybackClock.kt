@@ -6,177 +6,110 @@
 package chromahub.rhythm.app.shared.presentation.components.lyrics
 
 import android.util.Log
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableLongState
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.*
+import chromahub.rhythm.app.BuildConfig
+import chromahub.rhythm.app.infrastructure.service.DesktopPlaybackClock
+import chromahub.rhythm.app.infrastructure.service.MediaPlaybackService
 import kotlinx.coroutines.delay
 
 @Stable
-internal class LyricsPlaybackClock internal constructor(
-    private val timeMs: MutableLongState,
+internal class LyricsPlaybackClock(
+    private val timeMs: LongState,
+    private val offsetMs: State<Long>
 ) {
-    val value: Long get() = timeMs.longValue
+    val value: Long get() = timeMs.longValue + offsetMs.value
 }
 
+/** Use the desktop interpolator, allowing for stale MediaController readings on fallback. */
 internal class LyricsClockCore(initialMs: Long) {
+    private val clock = DesktopPlaybackClock(snapThresholdMs = 2000L, stallTimeoutNs = 2_000_000_000L)
+    private var last = initialMs
+    private var pausedAt: Long? = null
 
-    private var anchorMediaMs = initialMs.toDouble()
-    private var anchorFrameNs = Long.MIN_VALUE
-    private var lastTargetMs = Long.MIN_VALUE
-    private var lastTargetChangeFrameNs = Long.MIN_VALUE
-    private var lastValueMs = initialMs
-
-    private var rewindCandidateStartNs = Long.MIN_VALUE
-
-    private var softHoldActive = false
-
-    private var hardSeekStartNs = Long.MIN_VALUE
-
-    private var lastPausedTargetMs = Long.MIN_VALUE
-
-    private val jitterFloorMs = 750.0
-
-    private val seekThresholdMs = 2_000.0
-
-    private val seekConfirmMs = 300L
-
-    private val stallFreezeAfterMs = 2_000.0
-
-    fun value(): Long = lastValueMs
-
-    fun onFrame(targetMs: Long, frameNs: Long, playing: Boolean): Long {
+    fun onFrame(
+        targetMs: Long,
+        frameNs: Long,
+        playing: Boolean,
+        speed: Float = 1f,
+        discontinuity: Boolean = false
+    ): Long {
         val target = targetMs.coerceAtLeast(0L)
-
-        if (!playing) {
-            onPausedSample(target, frameNs)
-            return lastValueMs
+        if (discontinuity) {
+            clock.reset()
+            last = target
+            pausedAt = null
         }
-
-        if (anchorFrameNs == Long.MIN_VALUE) {
-            val start = maxOf(target, lastValueMs)
-            anchorMediaMs = start.toDouble()
-            anchorFrameNs = frameNs
-            lastTargetMs = target
-            lastTargetChangeFrameNs = frameNs
-            lastValueMs = start
-            lastPausedTargetMs = Long.MIN_VALUE
-            clearRewindCandidate()
-            return lastValueMs
-        }
-
-        val predictedMs = anchorMediaMs + (frameNs - anchorFrameNs) / 1_000_000.0
-        val newTarget = target != lastTargetMs
-        if (newTarget) {
-            lastTargetMs = target
-            lastTargetChangeFrameNs = frameNs
-            lastPausedTargetMs = Long.MIN_VALUE
-        }
-
-        if (softHoldActive) {
-            if (target >= lastValueMs) {
-                softHoldActive = false
-                anchorMediaMs = target.toDouble()
-                anchorFrameNs = frameNs
-                lastValueMs = target
-            } else {
-                return lastValueMs
-            }
-        } else if (hardSeekStartNs != Long.MIN_VALUE) {
-            if (target >= lastValueMs) {
-                hardSeekStartNs = Long.MIN_VALUE
-                anchorMediaMs = target.toDouble()
-                anchorFrameNs = frameNs
-                lastValueMs = target
-            } else if (frameNs - hardSeekStartNs >= seekConfirmMs * 1_000_000L) {
-                lastValueMs = target
-                anchorMediaMs = target.toDouble()
-                anchorFrameNs = frameNs
-                lastTargetChangeFrameNs = frameNs
-                hardSeekStartNs = Long.MIN_VALUE
-                return lastValueMs
-            } else {
-                return lastValueMs
-            }
-        } else if (newTarget) {
-            val behindMs = predictedMs - target
-            when {
-                target >= predictedMs -> {
-                    if (target > predictedMs + seekThresholdMs) {
-                        lastValueMs = target
-                    }
-                    anchorMediaMs = target.toDouble()
-                    anchorFrameNs = frameNs
-                }
-
-                behindMs <= jitterFloorMs -> {
-                }
-
-                behindMs > seekThresholdMs -> {
-                    hardSeekStartNs = frameNs
-                    return lastValueMs
-                }
-
-                else -> {
-                    softHoldActive = true
-                    return lastValueMs
-                }
-            }
-        }
-
-        val targetAgeMs = (frameNs - lastTargetChangeFrameNs) / 1_000_000.0
-        if (targetAgeMs > stallFreezeAfterMs) {
-            return lastValueMs
-        }
-
-        val value = (anchorMediaMs + (frameNs - anchorFrameNs) / 1_000_000.0)
-            .coerceAtLeast(lastValueMs.toDouble())
-            .coerceAtLeast(0.0)
-        lastValueMs = value.toLong()
-        return lastValueMs
-    }
-
-    private fun onPausedSample(target: Long, frameNs: Long) {
-        if (target >= lastValueMs) {
-            lastValueMs = target
-            anchorMediaMs = target.toDouble()
-            anchorFrameNs = frameNs
-            lastTargetMs = target
-            lastTargetChangeFrameNs = frameNs
-            lastPausedTargetMs = target
-            clearRewindCandidate()
-            return
-        }
-
-        val changed = lastPausedTargetMs != Long.MIN_VALUE && lastPausedTargetMs != target
-        lastPausedTargetMs = target
-
-        if (lastValueMs - target <= jitterFloorMs) {
-            return
-        }
-
-        if (!changed) {
-            if (rewindCandidateStartNs == Long.MIN_VALUE) return
+        if (playing) {
+            pausedAt = null
+            last = clock.position(null, target, frameNs, speed)
         } else {
-            rewindCandidateStartNs = frameNs
+            clock.reset()
+            // Ignore the first coarse pause snapshot. A seek event still takes effect immediately.
+            val since = pausedAt ?: frameNs.also { pausedAt = it }
+            if (target >= last || frameNs - since >= 300_000_000L) last = target
         }
-
-        if (frameNs - rewindCandidateStartNs >= seekConfirmMs * 1_000_000L) {
-            lastValueMs = target
-            anchorMediaMs = target.toDouble()
-            anchorFrameNs = frameNs
-            lastTargetMs = target
-            lastTargetChangeFrameNs = frameNs
-            clearRewindCandidate()
-        }
+        return last
     }
+}
 
-    private fun clearRewindCandidate() {
-        rewindCandidateStartNs = Long.MIN_VALUE
+private class ClockOwner(initial: Long) {
+    val time = mutableLongStateOf(initial)
+    var readers by mutableIntStateOf(0)
+}
+
+private val LocalLyricsClock = staticCompositionLocalOf<ClockOwner?> { null }
+
+/** Both the underlying panel and the full-screen overlay observe one unadjusted position. */
+@Composable
+internal fun ProvideLyricsClock(
+    songId: String?,
+    playing: Boolean,
+    position: () -> Long,
+    content: @Composable () -> Unit
+) {
+    val owner = remember(songId) { ClockOwner(position()) }
+    RunLyricsClock(owner, songId, playing, position)
+    CompositionLocalProvider(LocalLyricsClock provides owner, content = content)
+}
+
+@Composable
+private fun RunLyricsClock(owner: ClockOwner, songId: String?, playing: Boolean, position: () -> Long) {
+    val latestPosition by rememberUpdatedState(position)
+    if (owner.readers == 0) return
+    val core = remember(owner) { LyricsClockCore(owner.time.longValue) }
+    LaunchedEffect(owner, playing) {
+        var generation = MediaPlaybackService.instanceForWidgetAndLyricsOnly?.lyricDiscontinuity
+        var lastReport = 0L
+        var frames = 0
+        var maxStep = 0L
+        var held = 0
+        var previous = owner.time.longValue
+        while (true) {
+            val now = if (playing) withFrameNanos { it } else System.nanoTime()
+            val service = MediaPlaybackService.instanceForWidgetAndLyricsOnly
+            val sample = service?.lyricPositionMs(songId)
+            val changed = generation != service?.lyricDiscontinuity
+            generation = service?.lyricDiscontinuity
+            val next = core.onFrame(sample ?: latestPosition(), now, playing,
+                service?.lyricSpeed ?: 1f, changed)
+            owner.time.longValue = next
+            if (BuildConfig.DEBUG && playing) {
+                if (!changed && frames > 0) {
+                    maxStep = maxOf(maxStep, kotlin.math.abs(next - previous))
+                    if (next == previous) held++
+                }
+                previous = next
+                frames++
+                if (now - lastReport >= 1_000_000_000L) {
+                    Log.d("LyricsClock", "readers=${owner.readers} frames=$frames held=$held maxStep=$maxStep direct=${sample != null}")
+                    frames = 0
+                    held = 0
+                    maxStep = 0L
+                    lastReport = now
+                }
+            }
+            if (!playing) delay(80)
+        }
     }
 }
 
@@ -188,73 +121,15 @@ internal fun rememberLyricsPlaybackClock(
     resetKey: Any? = null,
     positionProvider: (() -> Long)? = null,
 ): LyricsPlaybackClock {
-    val clockState = remember(resetKey) { mutableLongStateOf(positionMs + syncOffsetMs) }
-    val latestPosition = rememberUpdatedState(positionMs)
-    val latestOffset = rememberUpdatedState(syncOffsetMs)
-    val latestProvider = rememberUpdatedState(positionProvider)
-
-    LaunchedEffect(clockState, isPlaying, resetKey) {
-        val core = LyricsClockCore(clockState.longValue)
-        Log.d("LyricsClock", "start playing=$isPlaying initial=${clockState.longValue}")
-        var lastLoggedTarget = Long.MIN_VALUE
-        var lastLoggedNs = 0L
-        var framesSinceLog = 0
-        var lastLoggedValue = clockState.longValue
-        while (true) {
-            if (isPlaying) {
-                withFrameNanos { frameNs ->
-                    val target = (latestProvider.value?.invoke() ?: latestPosition.value) +
-                        latestOffset.value
-                    val before = clockState.longValue
-                    val next = core.onFrame(target, frameNs, playing = true)
-                    framesSinceLog++
-                    if (target != lastLoggedTarget) {
-                        Log.d(
-                            "LyricsClock",
-                            "sample t=${frameNs / 1_000_000} target=$target value=$next " +
-                                "prev=$before jump=${next - before} framesSinceLog=$framesSinceLog"
-                        )
-                        lastLoggedTarget = target
-                    }
-                    if (frameNs - lastLoggedNs >= 500_000_000L) {
-                        Log.d(
-                            "LyricsClock",
-                            "summary t=${frameNs / 1_000_000} target=$target value=$next " +
-                                "valueDelta=${next - lastLoggedValue} frames=$framesSinceLog"
-                        )
-                        lastLoggedNs = frameNs
-                        framesSinceLog = 0
-                        lastLoggedValue = next
-                    }
-                    if (next < before) {
-                        Log.d(
-                            "LyricsClock",
-                            "rewind t=${frameNs / 1_000_000} target=$target " +
-                                "prev=$before value=$next"
-                        )
-                    }
-                    if (next != clockState.longValue) {
-                        clockState.longValue = next
-                    }
-                }
-            } else {
-                val target = (latestProvider.value?.invoke() ?: latestPosition.value) +
-                    latestOffset.value
-                val before = clockState.longValue
-                val next = core.onFrame(target, System.nanoTime(), playing = false)
-                if (next < before) {
-                    Log.d(
-                        "LyricsClock",
-                        "paused-rewind target=$target prev=$before value=$next"
-                    )
-                }
-                if (next != clockState.longValue) {
-                    clockState.longValue = next
-                }
-                delay(100L)
-            }
-        }
+    val owner = LocalLyricsClock.current ?: run {
+        val standalone = remember(resetKey) { ClockOwner(positionMs) }
+        RunLyricsClock(standalone, null, isPlaying) { positionProvider?.invoke() ?: positionMs }
+        standalone
     }
-
-    return remember(clockState) { LyricsPlaybackClock(clockState) }
+    DisposableEffect(owner) {
+        owner.readers++
+        onDispose { owner.readers-- }
+    }
+    val offset = rememberUpdatedState(syncOffsetMs)
+    return remember(owner) { LyricsPlaybackClock(owner.time, offset) }
 }

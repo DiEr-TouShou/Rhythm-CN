@@ -136,10 +136,11 @@ fun SyncedLyricsView(
     var currentLineIndex by remember(lyrics) { mutableIntStateOf(-1) }
     var instrumentalGapActive by remember(lyrics) { mutableStateOf(false) }
     LaunchedEffect(clock, timeline, lyricsItems) {
+        val gaps = lyricsItems.filterIsInstance<TimelineItem.Gap>()
         snapshotFlow { clock.value }.collect { time ->
             val next = LyricsSyncEngine.resolveLineIndex(timeline, time)
             if (next != currentLineIndex) currentLineIndex = next
-            val inGap = isInstrumentalGapAt(lyricsItems, time)
+            val inGap = isInstrumentalGapAt(gaps, time)
             if (inGap != instrumentalGapActive) instrumentalGapActive = inGap
         }
     }
@@ -349,7 +350,7 @@ fun SyncedLyricsView(
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                     Text(
-                        text = stringResource(R.string.lyrics_source_attribution, lyricsSource),
+                        text = lyricsAttribution(lyricsSource),
                         style = MaterialTheme.typography.labelSmall,
                         color = (textColor ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.5f),
                         textAlign = TextAlign.Center,

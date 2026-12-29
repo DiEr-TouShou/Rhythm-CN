@@ -250,6 +250,13 @@ fun LyricsSettingsScreen(onBackClick: () -> Unit) {
         ) {
             item { Spacer(modifier = Modifier.height(8.dp)) }
 
+            item {
+                chromahub.rhythm.app.shared.presentation.components.lyrics.DesktopLyricControl()
+            }
+            item {
+                chromahub.rhythm.app.shared.presentation.components.lyrics.DesktopLyricControl(status = true)
+            }
+
             // 1. General & Behavior Settings
             item {
                 Text(
@@ -457,6 +464,7 @@ fun LyricsSettingsScreen(onBackClick: () -> Unit) {
                                 icon = MaterialSymbolIcon("lyrics"),
                                 title = stringResource(R.string.lyricssourcesettingsscreen_lyrics_api_priority),
                                 description = when (apiPriority) {
+                                    chromahub.rhythm.app.shared.data.model.LyricsApiPriority.KUGOU_FIRST -> context.getString(R.string.kugou_priority)
                                     chromahub.rhythm.app.shared.data.model.LyricsApiPriority.BETTERLYRICS_FIRST -> context.getString(R.string.lyrics_settings_betterlyrics_first)
                                     chromahub.rhythm.app.shared.data.model.LyricsApiPriority.LYRICALLY_FIRST -> context.getString(R.string.lyrics_settings_lyrically_first)
                                     chromahub.rhythm.app.shared.data.model.LyricsApiPriority.LRCLIB_FIRST -> context.getString(R.string.lyrics_settings_lrclib_first)

@@ -4,6 +4,7 @@
  */
 
 package chromahub.rhythm.app.shared.presentation.components.bottomsheets
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 
 
@@ -646,7 +647,7 @@ fun SongInfoBottomSheet(
                                     )
 
                                     Text(
-                                        text = displaySong.artist,
+                                        text = displaySong.artist.artistLabel(),
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Medium,
@@ -853,7 +854,7 @@ fun SongInfoBottomSheet(
                         )
                         
                         MarqueeText(
-                            text = displaySong.artist,
+                            text = displaySong.artist.artistLabel(),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
@@ -1308,13 +1309,13 @@ private fun FileInfoCard(
                     info.isHiRes -> R.drawable.ic_high_res
                     else -> MaterialSymbolIcon("graphic_eq", filled = true)
                 }
-                val localizedLabel = info.qualityLabel
+                val localizedLabel = context.qualityLabelText(info.qualityLabel)
                 add(MetadataItem(context.getString(R.string.metadata_quality), localizedLabel, qualityIcon))
             }
 
             if (info.qualityLabel == "Unknown") {
                 if (info.isLossless) {
-                    add(MetadataItem(context.getString(R.string.metadata_quality), "Lossless", R.drawable.ic_cd))
+                    add(MetadataItem(context.getString(R.string.metadata_quality), context.getString(R.string.audioquality_lossless), R.drawable.ic_cd))
                 }
                 if (info.isDolby) {
                     add(MetadataItem(context.getString(R.string.metadata_audio_tech), "Dolby", R.drawable.ic_dolby))
@@ -1328,7 +1329,7 @@ private fun FileInfoCard(
             }
 
             if (info.bitDepth > 0) {
-                add(MetadataItem(context.getString(R.string.metadata_bit_depth), "${info.bitDepth}-bit", MaterialSymbolIcon("high_quality", filled = true)))
+                add(MetadataItem(context.getString(R.string.metadata_bit_depth), context.getString(R.string.quality_bit_depth_value, info.bitDepth), MaterialSymbolIcon("high_quality", filled = true)))
             }
             if (info.bitrate != "Unknown") {
                 add(MetadataItem(context.getString(R.string.metadata_bitrate), info.bitrate, MaterialSymbolIcon("graphic_eq", filled = true)))
@@ -1887,7 +1888,7 @@ private fun EditSongSheet(
                                             type = RhythmButtonType.Filled,
                                             icon = RhythmIcons.Image,
                                             iconSize = 18.dp,
-                                            text = "Change"
+                                            text = stringResource(R.string.artwork_change)
                                         )
 
                                         RhythmDetailActionButton(
@@ -1917,7 +1918,7 @@ private fun EditSongSheet(
                                         type = RhythmButtonType.Filled,
                                         icon = RhythmIcons.Image,
                                         iconSize = 18.dp,
-                                        text = "Select Artwork"
+                                        text = stringResource(R.string.artwork_select)
                                     )
                                 }
 
@@ -2270,7 +2271,7 @@ private fun EditSongSheet(
                                 type = RhythmButtonType.Filled,
                                 icon = RhythmIcons.Image,
                                 iconSize = 18.dp,
-                                text = if (selectedImageUri != null) "Change" else "Select"
+                                text = if (selectedImageUri != null) stringResource(R.string.artwork_change) else stringResource(R.string.action_choose)
                             )
 
                             RhythmDetailActionButton(
@@ -2300,7 +2301,7 @@ private fun EditSongSheet(
                             type = RhythmButtonType.Filled,
                             icon = RhythmIcons.Image,
                             iconSize = 18.dp,
-                            text = "Select Artwork"
+                            text = stringResource(R.string.artwork_select)
                         )
                     }
 

@@ -108,7 +108,10 @@ private val RHYTHM_GUARD_POLICY_BANDS = RHYTHM_AURA_POLICY_BANDS
 enum class LyricsApiPriority(val displayName: String) {
     LYRICALLY_FIRST("Lyrically"),
     LRCLIB_FIRST("LRCLib"),
-    BETTERLYRICS_FIRST("Better Lyrics");
+    BETTERLYRICS_FIRST("Better Lyrics"),
+    KUGOU_FIRST("Kugou");
+
+    fun ordered() = (listOf(this) + listOf(BETTERLYRICS_FIRST, LYRICALLY_FIRST, LRCLIB_FIRST, KUGOU_FIRST)).distinct()
 
     companion object {
         fun fromOrdinal(ordinal: Int): LyricsApiPriority {
@@ -886,8 +889,22 @@ class AppSettings private constructor(context: Context) {
     private val _tapLyricsToFullScreen = MutableStateFlow(prefs.getBoolean(KEY_TAP_LYRICS_TO_FULL_SCREEN, true))
     val tapLyricsToFullScreen: StateFlow<Boolean> = _tapLyricsToFullScreen.asStateFlow()
 
+    private val _restartPrevious = MutableStateFlow(prefs.getBoolean("previous_restart", true))
+    val restartPrevious = _restartPrevious.asStateFlow()
+    fun setRestartPrevious(value: Boolean) {
+        prefs.edit { putBoolean("previous_restart", value) }
+        _restartPrevious.value = value
+    }
+
+    private val _kugouApiEnabled = MutableStateFlow(prefs.getBoolean("kugou_enabled", false))
+    val kugouApiEnabled = _kugouApiEnabled.asStateFlow()
+    fun setKugouApiEnabled(value: Boolean) {
+        prefs.edit { putBoolean("kugou_enabled", value) }
+        _kugouApiEnabled.value = value
+    }
+
     private val _lyricsApiPriority = MutableStateFlow(
-        LyricsApiPriority.fromOrdinal(prefs.getInt(KEY_LYRICS_API_PRIORITY, LyricsApiPriority.LYRICALLY_FIRST.ordinal))
+        LyricsApiPriority.fromOrdinal(prefs.getInt(KEY_LYRICS_API_PRIORITY, LyricsApiPriority.BETTERLYRICS_FIRST.ordinal))
     )
     val lyricsApiPriority: StateFlow<LyricsApiPriority> = _lyricsApiPriority.asStateFlow()
 
@@ -2017,7 +2034,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     private val _updateSource = MutableStateFlow(prefs.getString(KEY_UPDATE_SOURCE, "installed") ?: "installed")
     val updateSource: StateFlow<String> = _updateSource.asStateFlow()
     
-    private val _updatesEnabled = MutableStateFlow(prefs.getBoolean(KEY_UPDATES_ENABLED, BuildConfig.FLAVOR != "fdroid"))
+    private val _updatesEnabled = MutableStateFlow(BuildConfig.CN_UPDATES_AVAILABLE && prefs.getBoolean(KEY_UPDATES_ENABLED, BuildConfig.FLAVOR != "fdroid"))
     val updatesEnabled: StateFlow<Boolean> = _updatesEnabled.asStateFlow()
     
     private val _updateNotificationsEnabled = MutableStateFlow(prefs.getBoolean(KEY_UPDATE_NOTIFICATIONS_ENABLED, BuildConfig.FLAVOR != "fdroid"))
@@ -2387,7 +2404,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
             if (prefs.getBoolean(KEY_AUTO_BACKUP_ENABLED, false)) {
                 scheduleAutoBackup()
             }
-            if (prefs.getBoolean(KEY_UPDATES_ENABLED, false) &&
+            if (BuildConfig.CN_UPDATES_AVAILABLE && prefs.getBoolean(KEY_UPDATES_ENABLED, false) &&
                 prefs.getBoolean(KEY_AUTO_CHECK_FOR_UPDATES, false) &&
                 (
                     prefs.getBoolean(KEY_UPDATE_NOTIFICATIONS_ENABLED, false) ||
@@ -4318,6 +4335,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     }
 
     fun setUpdatesEnabled(enable: Boolean) {
+        if (enable && !BuildConfig.CN_UPDATES_AVAILABLE) return
         prefs.edit { putBoolean(KEY_UPDATES_ENABLED, enable) }
         _updatesEnabled.value = enable
         
@@ -5837,8 +5855,10 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         // Other settings
         _showLyrics.value = prefs.getBoolean(KEY_SHOW_LYRICS, true)
         _tapLyricsToFullScreen.value = prefs.getBoolean(KEY_TAP_LYRICS_TO_FULL_SCREEN, true)
+        _restartPrevious.value = prefs.getBoolean("previous_restart", true)
+        _kugouApiEnabled.value = prefs.getBoolean("kugou_enabled", false)
         _lyricsApiPriority.value = LyricsApiPriority.fromOrdinal(
-            prefs.getInt(KEY_LYRICS_API_PRIORITY, LyricsApiPriority.LYRICALLY_FIRST.ordinal)
+            prefs.getInt(KEY_LYRICS_API_PRIORITY, LyricsApiPriority.BETTERLYRICS_FIRST.ordinal)
         )
         _lyricsApiFallbackRetry.value = prefs.getBoolean(KEY_LYRICS_API_FALLBACK_RETRY, true)
         _onlineOnlyLyrics.value = prefs.getBoolean(KEY_ONLINE_ONLY_LYRICS, true)
@@ -5966,7 +5986,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _autoCheckForUpdates.value = prefs.getBoolean(KEY_AUTO_CHECK_FOR_UPDATES, BuildConfig.FLAVOR != "fdroid")
         _updateChannel.value = prefs.getString(KEY_UPDATE_CHANNEL, "stable") ?: "stable"
         _updateSource.value = prefs.getString(KEY_UPDATE_SOURCE, "installed") ?: "installed"
-        _updatesEnabled.value = prefs.getBoolean(KEY_UPDATES_ENABLED, BuildConfig.FLAVOR != "fdroid")
+        _updatesEnabled.value = BuildConfig.CN_UPDATES_AVAILABLE && prefs.getBoolean(KEY_UPDATES_ENABLED, BuildConfig.FLAVOR != "fdroid")
         _updateNotificationsEnabled.value = prefs.getBoolean(KEY_UPDATE_NOTIFICATIONS_ENABLED, BuildConfig.FLAVOR != "fdroid")
         _updateStatusNotificationsEnabled.value = prefs.getBoolean(KEY_UPDATE_STATUS_NOTIFICATIONS_ENABLED, false)
         _mediaScanMode.value = MediaScanMode.fromValue(prefs.getString(KEY_MEDIA_SCAN_MODE, "blacklist") ?: "blacklist")

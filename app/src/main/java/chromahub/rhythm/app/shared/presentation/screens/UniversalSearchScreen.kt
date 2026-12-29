@@ -5,6 +5,7 @@
 
 package chromahub.rhythm.app.shared.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.mediaValue
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.AdaptiveSheetScrollContainer
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
@@ -739,13 +740,13 @@ fun UniversalSearchScreen(
                             } else {
                                 val allSongs = buildList {
                                     matchedLocalSongs.take(3).forEach { song ->
-                                        add(SongSearchItem("LOCAL", song.title, "${song.artist} • ${song.album}", song.artworkUri, song) {
+                                        add(SongSearchItem("LOCAL", song.title, "${song.artist.mediaValue(context.getString(R.string.unknown_artist))} • ${song.album.mediaValue(context.getString(R.string.unknown_album_name))}", song.artworkUri, song) {
                                             if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                             handleAction("LOCAL") { onLocalSongClick(song, matchedLocalSongs) }
                                         })
                                     }
                                     matchedStreamingSongs.take(3).forEach { song ->
-                                        add(SongSearchItem("STREAMING", song.title, "${song.artist} • ${song.album}", song.artworkUri, song) {
+                                        add(SongSearchItem("STREAMING", song.title, "${song.artist.mediaValue(context.getString(R.string.unknown_artist))} • ${song.album.mediaValue(context.getString(R.string.unknown_album_name))}", song.artworkUri, song) {
                                             if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                             handleAction("STREAMING") { onStreamingSongClick(song) }
                                         })
@@ -889,13 +890,13 @@ fun UniversalSearchScreen(
                         ) {
                             val allAlbums = buildList {
                                 matchedLocalAlbums.take(6).forEach { album ->
-                                    add(SearchGridItem("LOCAL", album.title, album.artist, album.artworkUri) {
+                                    add(SearchGridItem("LOCAL", album.title, album.artist.mediaValue(context.getString(R.string.unknown_artist)), album.artworkUri) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("LOCAL") { onLocalAlbumClick(album) }
                                     })
                                 }
                                 matchedStreamingAlbums.take(6).forEach { album ->
-                                    add(SearchGridItem("STREAMING", album.title, album.artist, album.artworkUri) {
+                                    add(SearchGridItem("STREAMING", album.title, album.artist.mediaValue(context.getString(R.string.unknown_artist)), album.artworkUri) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("STREAMING") { onStreamingAlbumClick(album) }
                                     })
@@ -923,13 +924,13 @@ fun UniversalSearchScreen(
 
                             val allArtists = buildList {
                                 matchedLocalArtists.take(6).forEach { artist ->
-                                    add(SearchGridItem("LOCAL", artist.name, "${artist.numberOfTracks} tracks", artist.artworkUri) {
+                                    add(SearchGridItem("LOCAL", artist.name, context.resources.getQuantityString(R.plurals.settings_count_songs, artist.numberOfTracks, artist.numberOfTracks), artist.artworkUri) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("LOCAL") { onLocalArtistClick(artist) }
                                     })
                                 }
                                 matchedStreamingArtists.take(6).forEach { artist ->
-                                    add(SearchGridItem("STREAMING", artist.name, "Streaming Artist", artist.artworkUri) {
+                                    add(SearchGridItem("STREAMING", artist.name, context.getString(R.string.search_artist_stream), artist.artworkUri) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("STREAMING") { onStreamingArtistClick(artist) }
                                     })
@@ -987,13 +988,13 @@ fun UniversalSearchScreen(
                         } else {
                             val allSongs = buildList {
                                 matchedLocalSongs.take(3).forEach { song ->
-                                    add(SongSearchItem("LOCAL", song.title, "${song.artist} • ${song.album}", song.artworkUri, song) {
+                                    add(SongSearchItem("LOCAL", song.title, "${song.artist.mediaValue(context.getString(R.string.unknown_artist))} • ${song.album.mediaValue(context.getString(R.string.unknown_album_name))}", song.artworkUri, song) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("LOCAL") { onLocalSongClick(song, matchedLocalSongs) }
                                     })
                                 }
                                 matchedStreamingSongs.take(3).forEach { song ->
-                                    add(SongSearchItem("STREAMING", song.title, "${song.artist} • ${song.album}", song.artworkUri, song) {
+                                    add(SongSearchItem("STREAMING", song.title, "${song.artist.mediaValue(context.getString(R.string.unknown_artist))} • ${song.album.mediaValue(context.getString(R.string.unknown_album_name))}", song.artworkUri, song) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("STREAMING") { onStreamingSongClick(song) }
                                     })
@@ -1088,13 +1089,13 @@ fun UniversalSearchScreen(
 
                             val allAlbums = buildList {
                                 matchedLocalAlbums.take(6).forEach { album ->
-                                    add(SearchGridItem("LOCAL", album.title, album.artist, album.artworkUri) {
+                                    add(SearchGridItem("LOCAL", album.title, album.artist.mediaValue(context.getString(R.string.unknown_artist)), album.artworkUri) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("LOCAL") { onLocalAlbumClick(album) }
                                     })
                                 }
                                 matchedStreamingAlbums.take(6).forEach { album ->
-                                    add(SearchGridItem("STREAMING", album.title, album.artist, album.artworkUri) {
+                                    add(SearchGridItem("STREAMING", album.title, album.artist.mediaValue(context.getString(R.string.unknown_artist)), album.artworkUri) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("STREAMING") { onStreamingAlbumClick(album) }
                                     })
@@ -1122,13 +1123,13 @@ fun UniversalSearchScreen(
 
                             val allArtists = buildList {
                                 matchedLocalArtists.take(6).forEach { artist ->
-                                    add(SearchGridItem("LOCAL", artist.name, "${artist.numberOfTracks} tracks", artist.artworkUri) {
+                                    add(SearchGridItem("LOCAL", artist.name, context.resources.getQuantityString(R.plurals.settings_count_songs, artist.numberOfTracks, artist.numberOfTracks), artist.artworkUri) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("LOCAL") { onLocalArtistClick(artist) }
                                     })
                                 }
                                 matchedStreamingArtists.take(6).forEach { artist ->
-                                    add(SearchGridItem("STREAMING", artist.name, "Streaming Artist", artist.artworkUri) {
+                                    add(SearchGridItem("STREAMING", artist.name, context.getString(R.string.search_artist_stream), artist.artworkUri) {
                                         if (query.isNotBlank()) localViewModel.addSearchQuery(query)
                                         handleAction("STREAMING") { onStreamingArtistClick(artist) }
                                     })
@@ -1902,7 +1903,7 @@ fun UniversalSearchSongItem(
                                 MaterialTheme.colorScheme.secondary
                         )
                         Text(
-                            text = if (mode == "STREAMING") "Streaming" else "Local",
+                            text = if (mode == "STREAMING") context.getString(R.string.rhythmnavigation_streaming) else context.getString(R.string.rhythmnavigation_local),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                             color = if (mode == "STREAMING")
                                 MaterialTheme.colorScheme.primary
@@ -2054,7 +2055,7 @@ private fun SearchGridCard(
                             MaterialTheme.colorScheme.secondary
                     )
                     Text(
-                        text = if (item.mode == "STREAMING") "Streaming" else "Local",
+                        text = if (item.mode == "STREAMING") context.getString(R.string.rhythmnavigation_streaming) else context.getString(R.string.rhythmnavigation_local),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         color = if (item.mode == "STREAMING")
                             MaterialTheme.colorScheme.primary
@@ -2292,7 +2293,7 @@ private fun UniversalGenreBrowseItemCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "$songCount songs",
+                    text = pluralStringResource(R.plurals.settings_count_songs, songCount, songCount),
                     style = MaterialTheme.typography.labelSmall,
                     color = colorPair.second.copy(alpha = 0.75f),
                     fontWeight = FontWeight.SemiBold

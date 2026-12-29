@@ -83,13 +83,13 @@ fun CanvasNetworkModeDialog(
                 // Options
                 val sourceOptions = listOf(
                     CanvasNetworkMode.WIFI_ONLY to Triple(
-                        "Only on Wi-Fi",
-                        "Plays animated canvases only when connected to a Wi-Fi network to save data",
+                        context.getString(R.string.api_apple_canvas_wifi),
+                        context.getString(R.string.canvas_wifi_hint),
                         RhythmIcons.Connectivity.Wifi
                     ),
                     CanvasNetworkMode.BOTH to Triple(
-                        "Wi-Fi and Cellular",
-                        "Plays animated canvases on any network (Wi-Fi or Cellular data)",
+                        context.getString(R.string.api_apple_canvas_both),
+                        context.getString(R.string.canvas_any_hint),
                         RhythmIcons.Public
                     )
                 )

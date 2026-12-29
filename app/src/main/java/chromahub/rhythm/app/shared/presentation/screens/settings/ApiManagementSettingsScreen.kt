@@ -174,6 +174,7 @@ fun ApiManagementSettingsScreen(onBackClick: () -> Unit) {
     val integrationsEnabled by appSettings.integrationsEnabled.collectAsState()
     val deezerApiEnabled by appSettings.deezerApiEnabled.collectAsState()
     val lrclibApiEnabled by appSettings.lrclibApiEnabled.collectAsState()
+    val kugouApiEnabled by appSettings.kugouApiEnabled.collectAsState()
     val betterLyricsApiEnabled by appSettings.betterLyricsApiEnabled.collectAsState()
     val ytMusicApiEnabled by appSettings.ytMusicApiEnabled.collectAsState()
     val lyricallyApiEnabled by appSettings.lyricallyApiEnabled.collectAsState()
@@ -288,6 +289,23 @@ fun ApiManagementSettingsScreen(onBackClick: () -> Unit) {
                                     enabled = integrationsEnabled,
                                     toggleState = lrclibApiEnabled,
                                     onToggleChange = { enabled -> appSettings.setLrcLibApiEnabled(enabled) }
+                                )
+                            )
+                        )
+                    }
+
+                    run {
+                        add(
+                            toMaterial3SettingsItem(
+                                context = context,
+                                hapticFeedback = hapticFeedback,
+                                item = SettingItem(
+                                    icon = null,
+                                    title = stringResource(R.string.lyric_kugou),
+                                    description = context.getString(R.string.kugou_desc),
+                                    enabled = integrationsEnabled,
+                                    toggleState = kugouApiEnabled,
+                                    onToggleChange = { enabled -> appSettings.setKugouApiEnabled(enabled) }
                                 )
                             )
                         )

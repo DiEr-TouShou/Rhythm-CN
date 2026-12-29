@@ -5,6 +5,8 @@
 
 package chromahub.rhythm.app.shared.presentation.screens.player
 
+import chromahub.rhythm.app.shared.presentation.outputLabel
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import android.app.Activity
 import android.content.Context
 import android.database.ContentObserver
@@ -449,7 +451,11 @@ fun MaterialPlayerScreen(
     }
     val isStatusLight = effectiveColorScheme.surfaceContainerLow.luminance() > 0.5f
 
-    val runDynamicAmbientBlur = FullPlayerRuntimePolicy.shouldRunAmbientEffects(
+    // Avoid compositing two animated, blurred full-size artwork layers while
+    // the tablet is already drawing a high-frequency lyrics sweep.
+    val staticLyricBackdrop = lyricsActive && (isTablet || isTwoPaneLandscape) &&
+        materialAmbientBackdropEnabled && !isDoomTakeover
+    val runDynamicAmbientBlur = !staticLyricBackdrop && FullPlayerRuntimePolicy.shouldRunAmbientEffects(
         backdropEnabled = materialAmbientBackdropEnabled,
         isSheetVisible = isSheetFullyExtended,
         swipeToDismissEnabled = swipeToDismissEnabled
@@ -781,7 +787,18 @@ fun MaterialPlayerScreen(
 
     Box(modifier = rootBoxModifier) {
         MaterialTheme(colorScheme = effectiveColorScheme) {
-            if (materialAmbientBackdropEnabled || isDoomTakeover) {
+            if (staticLyricBackdrop) {
+                val accent = ambientArtworkColor ?: effectiveColorScheme.primary
+                val gradient = remember(playerBackgroundColor, accent, playerAmbientBackdropIntensity) {
+                    val amount = playerAmbientBackdropIntensity.coerceIn(0f, 1f)
+                    Brush.verticalGradient(listOf(
+                        lerp(playerBackgroundColor, accent, 0.42f * amount),
+                        lerp(playerBackgroundColor, accent, 0.18f * amount),
+                        playerBackgroundColor
+                    ))
+                }
+                Box(Modifier.fillMaxSize().background(gradient))
+            } else if (materialAmbientBackdropEnabled || isDoomTakeover) {
                 chromahub.rhythm.app.shared.presentation.components.player.AmbientBackdrop(
                     artworkUri = if (isDoomTakeover) null else song?.artworkUri,
                     accentColor = ambientArtworkColor,
@@ -1788,6 +1805,8 @@ private fun MaterialPlayerMetadataAndDeviceModals(
     if (uiState.showLyricsEditorDialog) {
         val lyricsTimeOffset by musicViewModel.lyricsTimeOffset.collectAsState()
         LyricsEditorBottomSheet(
+            repository = musicViewModel.getMusicRepository(),
+            onPicked = { musicViewModel.reloadPickedLyrics() },
             lyricsData = lyrics,
             songTitle = song?.title ?: stringResource(R.string.common_unknown),
             initialTimeOffset = lyricsTimeOffset,
@@ -1823,7 +1842,7 @@ private fun MaterialPlayerMetadataAndDeviceModals(
         val detected = uiState.detectedDevice!!
 
         AutoEQSuggestionDialog(
-            deviceName = location?.name ?: detected.name,
+            deviceName = location?.outputLabel() ?: detected.name,
             savedDevice = detected,
             equalizerEnabled = equalizerEnabled,
             onApplyProfile = {
@@ -2110,7 +2129,7 @@ private fun MaterialPlayerActionBar(
         location?.id == "speaker" -> RhythmIcons.SpeakerFilled
         else -> RhythmIcons.Location
     }
-    val deviceValue = location?.name?.takeIf { it.isNotBlank() }
+    val deviceValue = location?.outputLabel()?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.expressiveplayerscreen_device)
     val queueValue = if (queueTotal > 0) "$queuePosition / $queueTotal"
         else stringResource(R.string.bottomsheet_queue)
@@ -2428,7 +2447,7 @@ private fun MaterialPlayerSongInfo(
                     Spacer(modifier = Modifier.height(if (metrics.isExtraSmallWidth) 4.dp else 8.dp))
 
                     Text(
-                        text = displaySong.artist,
+                        text = displaySong.artist.artistLabel(),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Medium,
                             letterSpacing = 0.4.sp,

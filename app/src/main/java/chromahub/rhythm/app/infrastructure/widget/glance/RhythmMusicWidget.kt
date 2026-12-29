@@ -1095,7 +1095,7 @@ class RhythmMusicWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 4.dp)
                     ) {
                         Text(
-                            text = "Up Next",
+                            text = LocalContext.current.getString(R.string.bottomsheet_up_next),
                             style = TextStyle(
                                 fontSize = (11 * scale).coerceAtLeast(10f).sp,
                                 fontWeight = FontWeight.Bold,
@@ -1208,7 +1208,7 @@ class RhythmMusicWidget : GlanceAppWidget() {
         ) {
             Image(
                 provider = ImageProvider(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow),
-                contentDescription = if (isPlaying) "Pause" else "Play",
+                contentDescription = LocalContext.current.getString(if (isPlaying) R.string.cd_pause else R.string.cd_play),
                 modifier = GlanceModifier.size(iconSize),
                 colorFilter = ColorFilter.tint(iconColor)
             )

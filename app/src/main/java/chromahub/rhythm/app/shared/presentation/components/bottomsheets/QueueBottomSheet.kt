@@ -4,6 +4,8 @@
  */
 
 package chromahub.rhythm.app.shared.presentation.components.bottomsheets
+import chromahub.rhythm.app.shared.presentation.mediaValue
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
@@ -128,6 +130,7 @@ import chromahub.rhythm.app.util.HapticUtils
 import chromahub.rhythm.app.util.ImageUtils
 import chromahub.rhythm.app.util.QueueEntry
 import chromahub.rhythm.app.util.QueueEntryKeyTracker
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 
 
@@ -692,7 +695,7 @@ private fun QueueHeader(
                     Text(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.labelLarge,
-                        text = if (queueSize == 1) "1 song" else "$queueSize songs",
+                        text = pluralStringResource(R.plurals.ui_songs_count, queueSize, queueSize),
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
                         color = MaterialTheme.colorScheme.onSurface
@@ -720,7 +723,7 @@ private fun QueueHeader(
                     type = RhythmButtonType.Tonal,
                     icon = RhythmIcons.Shuffle,
                     iconSize = 20.dp,
-                    contentDescription = if (isShuffleEnabled) "Disable shuffle" else "Enable shuffle",
+                    contentDescription = stringResource(if (isShuffleEnabled) R.string.player_shuffle_off_action else R.string.player_shuffle_on_action),
                     isFirst = true,
                     isLast = false,
                     expandSlotWhenSelected = false,
@@ -750,7 +753,7 @@ private fun QueueHeader(
                     type = RhythmButtonType.Tonal,
                     icon = repeatIcon,
                     iconSize = 20.dp,
-                    contentDescription = if (repeatEnabled) "Disable repeat" else "Enable repeat",
+                    contentDescription = stringResource(if (repeatEnabled) R.string.player_repeat_off_action else R.string.player_repeat_on_action),
                     isFirst = false,
                     isLast = true,
                     expandSlotWhenSelected = false,
@@ -876,7 +879,7 @@ private fun NowPlayingCard(
                 )
                 
                 Text(
-                    text = "${song.artist} • ${song.album}",
+                    text = "${song.artist.artistLabel()} • ${song.album.mediaValue(stringResource(R.string.unknown_album_name))}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     maxLines = 1,
@@ -1086,7 +1089,7 @@ private fun QueueItem(
                 )
                 
                 Text(
-                    text = song.artist,
+                    text = song.artist.artistLabel(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = subtitleColor,
                     maxLines = 1,

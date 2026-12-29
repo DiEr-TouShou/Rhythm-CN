@@ -5,6 +5,8 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import androidx.compose.ui.res.pluralStringResource
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.ui.theme.ActiveItemShape
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -393,7 +395,7 @@ fun AlbumDetailScreen(
                 delimiters = effectiveDelimiters,
                 enabled = artistSeparatorEnabled
             )
-        }.distinct().sorted()
+        }.filterNot { it.equals("<unknown>", ignoreCase = true) }.distinct().sorted()
     }
     val displayArtist = aggregatedArtists.joinToString(", ").ifEmpty {
         album?.artist ?: allDisplaySongs.firstOrNull()?.artist ?: "Unknown Artist"
@@ -570,7 +572,7 @@ fun AlbumDetailScreen(
                             Text(text = albumName, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = displayArtist,
+                                text = displayArtist.artistLabel(),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -587,7 +589,7 @@ fun AlbumDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${allDisplaySongs.size} tracks • ${formatDuration(allDisplaySongs.sumOf { it.duration }, useHoursFormat)}",
+                                    text = "${pluralStringResource(R.plurals.settings_count_songs, allDisplaySongs.size, allDisplaySongs.size)} • ${formatDuration(allDisplaySongs.sumOf { it.duration }, useHoursFormat)}",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -861,7 +863,7 @@ fun AlbumDetailScreen(
                             ) {
                                 // Artist name — accent/primary color
                                 Text(
-                                    text = displayArtist,
+                                    text = displayArtist.artistLabel(),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -871,7 +873,7 @@ fun AlbumDetailScreen(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 // Track count + duration
                                 Text(
-                                    text = "${allDisplaySongs.size} tracks • ${formatDuration(totalDuration, useHoursFormat)}",
+                                    text = "${pluralStringResource(R.plurals.settings_count_songs, allDisplaySongs.size, allDisplaySongs.size)} • ${formatDuration(totalDuration, useHoursFormat)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
                                     maxLines = 1,
@@ -1641,7 +1643,7 @@ private fun AlbumSongItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = song.artist,
+                        text = song.artist.artistLabel(),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
                                 else MaterialTheme.colorScheme.onSurfaceVariant,

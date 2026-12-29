@@ -10,6 +10,7 @@ package chromahub.rhythm.app.shared.presentation.screens.settings
 
 
 
+import chromahub.rhythm.app.shared.presentation.displayTitle
 import chromahub.rhythm.app.ui.LocalMiniPlayerPadding
 import androidx.compose.foundation.layout.PaddingValues
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
@@ -244,7 +245,7 @@ fun PlaylistsSettingsScreen(
                     RhythmIcons.Library,
                     context.getString(R.string.settings_default_playlists),
                     if (defaultPlaylistsEnabled) {
-                        "${defaultPlaylists.size} active"
+                        context.getString(R.string.playlist_active_count, defaultPlaylists.size)
                     } else {
                         context.getString(R.string.status_disabled)
                     },
@@ -257,7 +258,7 @@ fun PlaylistsSettingsScreen(
                 defaultPlaylists.map { playlist ->
                     SettingItem(
                         icon = null,
-                        title = playlist.name,
+                        title = playlist.displayTitle(),
                         description = pluralStringResource(R.plurals.playlist_song_count, playlist.songs.size, playlist.songs.size),
                         onClick = null,
                         data = playlist.id

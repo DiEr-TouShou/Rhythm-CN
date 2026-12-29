@@ -59,7 +59,7 @@ fun LyricsApiPriorityBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         StandardBottomSheetHeader(
-            title = stringResource(R.string.lyricssourcesettingsscreen_lyrics_api_priority),
+            title = stringResource(R.string.online_lyrics_order_title),
             subtitle = stringResource(R.string.lyricssourcesettingsscreen_choose_which_online_lyrics),
             visible = true
         )
@@ -81,16 +81,20 @@ fun LyricsApiPriorityBottomSheet(
             // Options
             val priorityOptions = listOf(
                 LyricsApiPriority.BETTERLYRICS_FIRST to Pair(
-                    "Better Lyrics First",
-                    "Word-by-word synchronized lyrics"
+                    stringResource(R.string.lyrics_settings_betterlyrics_first),
+                    stringResource(R.string.lyrics_word_by_word)
                 ),
                 LyricsApiPriority.LYRICALLY_FIRST to Pair(
-                    "Lyrically First",
-                    "Word-by-word synchronized lyrics"
+                    stringResource(R.string.lyrics_settings_lyrically_first),
+                    stringResource(R.string.lyrics_word_by_word)
+                ),
+                LyricsApiPriority.KUGOU_FIRST to Pair(
+                    stringResource(R.string.kugou_priority),
+                    stringResource(R.string.kugou_hint)
                 ),
                 LyricsApiPriority.LRCLIB_FIRST to Pair(
-                    "LRCLib First",
-                    "Line-by-line synchronized lyrics"
+                    stringResource(R.string.lyrics_settings_lrclib_first),
+                    stringResource(R.string.lyrics_line_by_line)
                 )
             )
 
@@ -101,6 +105,7 @@ fun LyricsApiPriorityBottomSheet(
                 Card(
                     onClick = {
                         HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                        if (priority == LyricsApiPriority.KUGOU_FIRST) appSettings.setKugouApiEnabled(true)
                         appSettings.setLyricsApiPriority(priority)
                         onDismiss()
                     },

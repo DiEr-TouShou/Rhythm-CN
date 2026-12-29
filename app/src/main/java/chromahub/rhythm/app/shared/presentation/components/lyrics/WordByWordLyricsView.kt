@@ -324,20 +324,22 @@ fun WordByWordLyricsView(
     var instrumentalGapActive by remember(wordByWordLyrics) { mutableStateOf(false) }
 
     LaunchedEffect(clock, timeline, timelineItems) {
+        val backgroundLines = timeline.filter { it.voice.isBackground }
+        val gaps = timelineItems.filterIsInstance<TimelineItem.Gap>()
         var lastBackgroundCheckMs = Long.MIN_VALUE
         snapshotFlow { clock.value }.collect { time ->
             val nextLine = LyricsSyncEngine.resolveLineIndex(timeline, time)
             val lineChanged = nextLine != currentLineIndex
             if (lineChanged) currentLineIndex = nextLine
-            val inGap = isInstrumentalGapAt(timelineItems, time)
+            val inGap = isInstrumentalGapAt(gaps, time)
             if (inGap != instrumentalGapActive) instrumentalGapActive = inGap
             val checkBackground = lineChanged ||
                 lastBackgroundCheckMs == Long.MIN_VALUE ||
                 time < lastBackgroundCheckMs ||
                 time - lastBackgroundCheckMs >= 120L
-            if (checkBackground) {
+            if (backgroundLines.isNotEmpty() && checkBackground) {
                 lastBackgroundCheckMs = time
-                val nextBackground = timeline.mapNotNull { line ->
+                val nextBackground = backgroundLines.mapNotNull { line ->
                     if (line.voice.isBackground && time >= line.startMs && time < line.effectiveEndMs) {
                         line.index
                     } else {
@@ -561,7 +563,7 @@ fun WordByWordLyricsView(
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                     Text(
-                        text = stringResource(R.string.lyrics_source_attribution, lyricsSource),
+                        text = lyricsAttribution(lyricsSource),
                         style = MaterialTheme.typography.labelSmall,
                         color = (textColor ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.5f),
                         textAlign = TextAlign.Center,

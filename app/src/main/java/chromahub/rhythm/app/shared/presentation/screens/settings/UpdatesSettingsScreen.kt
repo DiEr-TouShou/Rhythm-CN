@@ -174,6 +174,19 @@ import androidx.core.net.toUri
 
 @Composable
 fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
+    if (!BuildConfig.CN_UPDATES_AVAILABLE) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onBackClick,
+            title = { Text(stringResource(R.string.app_name)) },
+            text = { Text(stringResource(R.string.updates_disabled_message)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = onBackClick) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+        return
+    }
     val context = LocalContext.current
     val appSettings = AppSettings.getInstance(context)
     val updaterViewModel: AppUpdaterViewModel = rememberAppUpdaterViewModel()
@@ -315,7 +328,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
         activeError != null -> context.getString(R.string.updates_check_failed)
         !updatesEnabled -> context.getString(R.string.updates_disabled)
         activeIsCheckingForUpdates -> context.getString(R.string.updates_checking)
-        activeIsExtracting -> "Extracting Update"
+        activeIsExtracting -> context.getString(R.string.updates_extracting_title)
         activeIsDownloading -> context.getString(R.string.updates_downloading)
         activeDownloadedFile != null -> context.getString(R.string.updates_download_complete)
         activeUpdateAvailable -> context.getString(R.string.updates_available)
@@ -327,12 +340,16 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
         activeError != null -> activeError
         !updatesEnabled -> context.getString(R.string.updates_disabled_message)
         activeIsCheckingForUpdates -> context.getString(R.string.fetching_latest_version)
-        activeIsExtracting -> "Unzipping update file, please wait..."
+        activeIsExtracting -> context.getString(R.string.updates_extracting_desc)
         activeIsDownloading -> "${((activeLatestVersion?.apkSize ?: 0) * activeDownloadProgress / 100).toLong().let { updaterViewModel.getReadableFileSize(it) }} / ${activeLatestVersion?.let { updaterViewModel.getReadableFileSize(it.apkSize) } ?: ""}"
-        activeDownloadedFile != null -> "Version ${activeLatestVersion?.versionName ?: "?"} is ready to install"
-        activeUpdateAvailable -> "Version ${activeLatestVersion?.versionName ?: "?"} • ${activeLatestVersion?.let { updaterViewModel.getReadableFileSize(it.apkSize) } ?: ""}"
+        activeDownloadedFile != null -> context.getString(R.string.updates_ready_version, activeLatestVersion?.versionName ?: "?")
+        activeUpdateAvailable -> context.getString(
+            R.string.updates_new_version_size,
+            activeLatestVersion?.versionName ?: "?",
+            activeLatestVersion?.let { updaterViewModel.getReadableFileSize(it.apkSize) }.orEmpty()
+        )
         !autoCheckForUpdates -> context.getString(R.string.updates_auto_disabled)
-        else -> "Rhythm is up to date with the latest features and security updates"
+        else -> context.getString(R.string.updates_latest_desc)
     }
 
     val headerBlendHeight = 24.dp
@@ -494,7 +511,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                         )
                                     }
                                     Text(
-                                        text = if (activeIsExtracting) "Unzipping..." else context.getString(R.string.onboarding_in_progress),
+                                        text = if (activeIsExtracting) context.getString(R.string.updates_extracting_short) else context.getString(R.string.onboarding_in_progress),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.secondary
@@ -664,7 +681,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = context.getString(R.string.updates_enable_updates),
+                                        text = context.getString(R.string.updates_switch_hint),
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.titleSmall,
                                         modifier = Modifier.padding(vertical = 4.dp)
@@ -909,11 +926,10 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = if (displayVersionName.length > 20) {
-                            if (isUpdateAvail) "Available Version:\n$displayVersionName" else "Version:\n$displayVersionName"
-                        } else {
-                            if (isUpdateAvail) "Available Version: V $displayVersionName" else context.getString(R.string.updates_version_prefix, displayVersionName)
-                        },
+                        text = context.getString(
+                            if (isUpdateAvail) R.string.updates_available_label else R.string.updates_current_label,
+                            displayVersionName
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isUpdateAvail) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -921,7 +937,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (isUpdateAvail) "Released: $displayReleaseDate" else context.getString(R.string.updates_released_prefix, displayReleaseDate),
+                        text = context.getString(R.string.updates_released_prefix, displayReleaseDate),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1072,7 +1088,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                         SettingItem(
                             RhythmIcons.SystemUpdate,
                             context.getString(R.string.updates_enable),
-                            context.getString(R.string.updates_enable_updates),
+                            context.getString(R.string.updates_switch_hint),
                             toggleState = updatesEnabled,
                             onToggleChange = { enabled ->
                                 if (enabled) {
@@ -1101,7 +1117,7 @@ fun UpdatesSettingsScreen(onBackClick: () -> Unit) {
                             SettingItem(
                                 RhythmIcons.Category,
                                 context.getString(R.string.updates_channel_title),
-                                "${updateChannel.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }} - Tap to change",
+                                context.getString(R.string.updates_channel_change, context.updateChannelLabel(updateChannel)),
                                 onClick = { showChannelDialog = true }
                             )
                         )

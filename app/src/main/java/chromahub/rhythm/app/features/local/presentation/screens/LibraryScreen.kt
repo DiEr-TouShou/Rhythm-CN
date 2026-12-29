@@ -6,6 +6,8 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.displayTitle
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.RhythmAdaptiveModalSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAdaptiveType
 import chromahub.rhythm.app.shared.presentation.components.common.dragToSelect
@@ -1788,13 +1790,17 @@ fun LibraryScreen(
                                                             "Short (< 3 min)" -> context.getString(R.string.library_category_short)
                                                             "Medium (3-5 min)" -> context.getString(R.string.library_category_medium)
                                                             "Long (> 5 min)" -> context.getString(R.string.library_category_long)
-                                                            "Hi-Res Lossless" -> "Hi-Res Lossless"
-                                                            "Lossless" -> "Lossless"
+                                                            "Studio Master" -> stringResource(R.string.audioquality_studio_master)
+                                                            "CD Quality" -> stringResource(R.string.library_cd_quality)
+                                                            "Lossy" -> stringResource(R.string.library_lossy)
+                                                            "Dolby / Surround" -> stringResource(R.string.library_dolby_surround)
+                                                            "Hi-Res Lossless" -> stringResource(R.string.audioquality_hi_res_lossless)
+                                                            "Lossless" -> stringResource(R.string.audioquality_lossless)
                                                             "Dolby" -> "Dolby"
                                                             "Mono" -> context.getString(R.string.library_category_mono)
                                                             "Stereo" -> context.getString(R.string.library_category_stereo)
-                                                            "High Quality" -> "High Quality"
-                                                            "Standard" -> "Standard"
+                                                            "High Quality" -> stringResource(R.string.library_high_quality)
+                                                            "Standard" -> stringResource(R.string.library_standard_quality)
                                                             else -> category
                                                         },
                                                         style = MaterialTheme.typography.labelMedium,
@@ -2298,7 +2304,7 @@ fun LibraryScreen(
                                     } else {
                                         RhythmIcons.ArrowUpward
                                     }
-                                    val locateDesc = if (activeTabId == "SONGS") "Locate current song" else "Scroll to top"
+                                    val locateDesc = context.getString(if (activeTabId == "SONGS") R.string.library_go_current else R.string.navigationcomponents_scroll_to_top)
                                     Icon(
                                         imageVector = locateIcon,
                                         contentDescription = locateDesc,
@@ -3506,7 +3512,7 @@ fun AlbumsTab(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "${albums.size} ${if (albums.size == 1) "album" else "albums"}",
+                            text = pluralStringResource(R.plurals.settings_count_albums, albums.size, albums.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                         )
@@ -3810,9 +3816,9 @@ fun LibrarySongItem(
                 }
                 Text(
                     text = buildString {
-                        append(song.artist)
+                        append(song.artist.artistLabel())
                         append(" • ")
-                        append(song.album)
+                        append(if (song.album.isBlank() || song.album == "<unknown>") stringResource(R.string.unknown_album_name) else song.album)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = supportingColor,
@@ -4174,7 +4180,7 @@ fun PlaylistItem(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = playlist.name,
+                    text = playlist.displayTitle(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -4215,14 +4221,7 @@ fun PlaylistItem(
 
                     if (playlist.songs.isNotEmpty()) {
                         val totalDurationMs = playlist.songs.sumOf { it.duration }
-                        val totalMinutes = (totalDurationMs / (1000 * 60)).toInt()
-                        val durationText = if (totalMinutes >= 60) {
-                            val hours = totalMinutes / 60
-                            val minutes = totalMinutes % 60
-                            "${hours}h ${minutes}m"
-                        } else {
-                            "${totalMinutes}m"
-                        }
+                        val durationText = playlistDurationLabel(totalDurationMs)
 
                         Surface(
                             shape = RoundedCornerShape(50),
@@ -4519,7 +4518,7 @@ fun LibraryAlbumItem(
                 Spacer(modifier = Modifier.height(6.dp))
                 
                 Text(
-                    text = album.artist,
+                    text = album.artist.artistLabel(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -4889,7 +4888,7 @@ fun PlaylistGridItem(
             Spacer(modifier = Modifier.height(sectionSpacer))
             
             Text(
-                text = playlist.name,
+                text = playlist.displayTitle(),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
@@ -5027,7 +5026,7 @@ fun AlbumGridItem(
                 Spacer(modifier = Modifier.height(6.dp))
                 
                 Text(
-                    text = album.artist,
+                    text = album.artist.artistLabel(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -5406,7 +5405,7 @@ private fun ArtistSectionHeader(
 /**
  * Artist-specific wrapper around the shared section header with shuffle actions when artists are available.
  */
-        countText = "$artistCount ${if (artistCount == 1) "artist" else "artists"}",
+        countText = pluralStringResource(R.plurals.settings_count_artists, artistCount, artistCount),
         icon = RhythmIcons.Artist,
         countIcon = RhythmIcons.ArtistFilled,
         modifier = if (!applyOuterHorizontalPadding) Modifier.padding(horizontal = 0.dp) else Modifier
@@ -5831,12 +5830,12 @@ fun PlaylistFabMenu(
     val context = LocalContext.current
     val menuItems = remember(onCreatePlaylist, onImportPlaylist, onExportPlaylists) {
         listOfNotNull(
-            Triple("New playlist", RhythmIcons.Add, onCreatePlaylist),
+            Triple(R.string.cd_create_playlist, RhythmIcons.Add, onCreatePlaylist),
             onImportPlaylist?.let {
-                Triple("Import playlist", RhythmIcons.Actions.Download, it)
+                Triple(R.string.cd_import_playlist, RhythmIcons.Actions.Download, it)
             },
             onExportPlaylists?.let {
-                Triple("Export playlists", MaterialSymbolIcon("file_upload"), it)
+                Triple(R.string.cd_export_playlists, MaterialSymbolIcon("file_upload"), it)
             }
         )
     }
@@ -5849,7 +5848,7 @@ fun PlaylistFabMenu(
                 modifier = Modifier
                     .semantics {
                         traversalIndex = -1f
-                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                        stateDescription = context.getString(if (expanded) R.string.option_expanded else R.string.option_collapsed)
                     }
                     .animateFloatingActionButton(
                         visible = visible || expanded,
@@ -5869,7 +5868,7 @@ fun PlaylistFabMenu(
                 }
                 Icon(
                     imageVector = imageVector,
-                    contentDescription = if (expanded) "Close playlist menu" else "Open playlist menu",
+                    contentDescription = if (expanded) stringResource(R.string.cd_playlist_menu_close) else stringResource(R.string.cd_playlist_menu_open),
                     modifier = Modifier
                         .size(24.dp)
                         .animateIcon({ checkedProgress })
@@ -5884,7 +5883,7 @@ fun PlaylistFabMenu(
                     if (index == menuItems.lastIndex) {
                         customActions = listOf(
                             CustomAccessibilityAction(
-                                label = "Close menu",
+                                label = context.getString(R.string.cd_playlist_menu_close),
                                 action = {
                                     onExpandedChange(false)
                                     true
@@ -5905,7 +5904,7 @@ fun PlaylistFabMenu(
                         modifier = Modifier.size(20.dp)
                     )
                 },
-                text = { Text(text = item.first) }
+                text = { Text(text = stringResource(item.first)) }
             )
         }
     }

@@ -133,7 +133,7 @@ fun CrossfadeSettingsScreen(
                             )
                         } else if (isOffloadEnforced) {
                             Text(
-                                text = "Unavailable in Lite Mode",
+                                text = stringResource(R.string.crossfade_lite_unavailable),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

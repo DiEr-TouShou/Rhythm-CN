@@ -14,6 +14,7 @@ import chromahub.rhythm.app.shared.data.model.Song
 import chromahub.rhythm.app.util.GenreUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -82,7 +84,13 @@ class PlaybackStatsRepository internal constructor(
     private val eventsType = object : TypeToken<MutableList<PlaybackEvent>>() {}.type
     
     private val ioScope = coroutineScopeOverride ?: CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val saveChannel = Channel<List<PlaybackEvent>>(Channel.CONFLATED)
+    private sealed interface HistoryWrite {
+        data class Save(val generation: Long) : HistoryWrite
+        object Clear : HistoryWrite
+        data class Flush(val done: CompletableDeferred<Unit>) : HistoryWrite
+    }
+    private val saveChannel = Channel<HistoryWrite>(Channel.UNLIMITED)
+    private var writeGeneration = 0L
     
     @Volatile
     private var isLoaded = false
@@ -96,8 +104,21 @@ class PlaybackStatsRepository internal constructor(
                     synchronized(memoryLock) { inMemoryEvents.toList() }
                 }
             }
-            for (eventsToSave in saveChannel) {
-                writeEventsToDiskAtomic(eventsToSave)
+            for (command in saveChannel) {
+                when (command) {
+                    is HistoryWrite.Save -> {
+                        val snapshot = synchronized(memoryLock) {
+                            if (command.generation == writeGeneration) inMemoryEvents.toList() else null
+                        }
+                        if (snapshot != null) persistSnapshot(snapshot)
+                    }
+                    HistoryWrite.Clear -> deleteHistoryFiles()
+                    is HistoryWrite.Flush -> {
+                        val snapshot = synchronized(memoryLock) { inMemoryEvents.toList() }
+                        persistSnapshot(snapshot)
+                        command.done.complete(Unit)
+                    }
+                }
             }
         }
     }
@@ -342,16 +363,16 @@ class PlaybackStatsRepository internal constructor(
             genre = genre
         )
         
-        val snapshot = synchronized(memoryLock) {
+        synchronized(memoryLock) {
             ensureLoadedFromDisk()
             val cutoff = coercedTimestamp - MAX_HISTORY_AGE_MS
             if (cutoff > 0) {
                 inMemoryEvents.removeAll { it.endMillis() < cutoff }
             }
             inMemoryEvents += event
-            inMemoryEvents.toList()
+            writeGeneration += 1
+            saveChannel.trySend(HistoryWrite.Save(writeGeneration))
         }
-        saveChannel.trySend(snapshot)
         if (mirrorToRoom) {
             ioScope.launch {
                 PlaybackStatsRoomBridge.recordEvent(
@@ -783,21 +804,10 @@ class PlaybackStatsRepository internal constructor(
         synchronized(memoryLock) {
             inMemoryEvents.clear()
             isLoaded = true
+            writeGeneration += 1
+            saveChannel.trySend(HistoryWrite.Clear)
         }
         _statsSummary.value = null
-        ioScope.launch {
-            try {
-                if (historyFile.exists()) {
-                    historyFile.delete()
-                }
-                val tempFile = File(historyFile.parentFile, "${historyFile.name}.tmp")
-                if (tempFile.exists()) {
-                    tempFile.delete()
-                }
-            } catch (e: Exception) {
-                Log.w("PlaybackStatsRepository", "Failed to clear playback history files", e)
-            }
-        }
     }
     
     // Private helper methods
@@ -860,6 +870,28 @@ class PlaybackStatsRepository internal constructor(
         }.getOrElse { mutableListOf() }
     }
     
+    private fun deleteHistoryFiles() {
+        try {
+            if (historyFile.exists()) {
+                historyFile.delete()
+            }
+            val tempFile = File(historyFile.parentFile, "${historyFile.name}.tmp")
+            if (tempFile.exists()) {
+                tempFile.delete()
+            }
+        } catch (e: Exception) {
+            Log.w("PlaybackStatsRepository", "Failed to clear playback history files", e)
+        }
+    }
+
+    private fun persistSnapshot(events: List<PlaybackEvent>) {
+        if (events.isEmpty()) {
+            deleteHistoryFiles()
+        } else {
+            writeEventsToDiskAtomic(events)
+        }
+    }
+
     private fun writeEventsToDiskAtomic(events: List<PlaybackEvent>) {
         try {
             val parent = historyFile.parentFile ?: return
@@ -867,7 +899,12 @@ class PlaybackStatsRepository internal constructor(
                 parent.mkdirs()
             }
             val tempFile = File(parent, "${historyFile.name}.tmp")
-            tempFile.writeText(gson.toJson(events))
+            val payload = gson.toJson(events).toByteArray(Charsets.UTF_8)
+            FileOutputStream(tempFile).use { output ->
+                output.write(payload)
+                output.flush()
+                output.fd.sync()
+            }
             if (!tempFile.renameTo(historyFile)) {
                 tempFile.copyTo(historyFile, overwrite = true)
                 tempFile.delete()
@@ -878,12 +915,11 @@ class PlaybackStatsRepository internal constructor(
     }
     
     suspend fun flushPendingWrites() {
-        val snapshot = synchronized(memoryLock) {
-            inMemoryEvents.toList()
+        val done = CompletableDeferred<Unit>()
+        synchronized(memoryLock) {
+            saveChannel.trySend(HistoryWrite.Flush(done))
         }
-        withContext(Dispatchers.IO) {
-            writeEventsToDiskAtomic(snapshot)
-        }
+        done.await()
     }
     
     private fun mergeSongEvents(events: List<PlaybackEvent>): List<PlaybackSegment> {

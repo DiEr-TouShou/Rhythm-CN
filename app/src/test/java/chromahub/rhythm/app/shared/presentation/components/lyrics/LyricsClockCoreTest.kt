@@ -204,4 +204,26 @@ class LyricsClockCoreTest {
 
         assertTrue("clock never caught up with the player: $value", value >= 30_300L)
     }
+
+    @Test
+    fun oneSecondSawtoothDoesNotHoldOrJumpDuringSweep() {
+        val core = LyricsClockCore(64000)
+        var previous = core.onFrame(64000, frameMs(0), true)
+        for (tick in 1..360) {
+            val ms = tick * 1000L / 120
+            val lag = if (ms % 1000 in 150..850) 980L else 0L
+            val value = core.onFrame(64000 + ms - lag, frameMs(ms), true)
+            assertTrue("Unexpected frame step at $ms: ${value - previous}", value - previous in 6L..11L)
+            previous = value
+        }
+    }
+
+    @Test
+    fun shortSeekOverridesSmoothingEvenWhenPaused() {
+        val core = LyricsClockCore(5000)
+        core.onFrame(5000, frameMs(0), true)
+        assertEquals(5500L, core.onFrame(5000, frameMs(250), true, speed = 2f))
+        assertEquals(5100L, core.onFrame(5100, frameMs(260), true, discontinuity = true))
+        assertEquals(4900L, core.onFrame(4900, frameMs(270), false, discontinuity = true))
+    }
 }

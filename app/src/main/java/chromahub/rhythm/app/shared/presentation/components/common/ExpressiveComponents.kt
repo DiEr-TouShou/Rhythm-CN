@@ -1772,7 +1772,7 @@ private fun ExpressiveMorphingPlayPauseButton(
                     exit = fadeOut() + shrinkHorizontally()
                 ) {
                     Text(
-                        text = if (isPlaying) "PAUSE" else "PLAY",
+                        text = stringResource(if (isPlaying) R.string.action_pause else R.string.action_play),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Bold
                         ),

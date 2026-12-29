@@ -52,6 +52,13 @@ import chromahub.rhythm.app.ui.theme.ActiveItemShape
 import chromahub.rhythm.app.util.HapticUtils
 import chromahub.rhythm.app.util.HapticType
 
+internal fun Context.updateChannelLabel(channel: String): String = when (channel.lowercase()) {
+    "nightly" -> getString(R.string.option_nightly)
+    "beta" -> getString(R.string.option_beta)
+    "stable" -> getString(R.string.option_stable)
+    else -> channel
+}
+
 @Composable
 fun UpdateChannelDialog(
     onDismiss: () -> Unit,
@@ -146,7 +153,7 @@ fun UpdateChannelDialog(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = channel.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() },
+                                    text = context.updateChannelLabel(channel),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isSelected) {

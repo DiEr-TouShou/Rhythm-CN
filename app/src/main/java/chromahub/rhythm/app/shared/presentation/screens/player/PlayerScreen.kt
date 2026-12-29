@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
+import chromahub.rhythm.app.shared.presentation.components.lyrics.ProvideLyricsClock
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -245,6 +246,7 @@ fun PlayerScreen(
         }
     }
 
+    ProvideLyricsClock(song?.id, isPlaying, musicViewModel::currentPositionSnapshot) {
     Box(modifier = Modifier.fillMaxSize()) {
         if (playerThemeId != "MATERIAL") {
         val haptic = LocalHapticFeedback.current
@@ -961,8 +963,12 @@ fun PlayerScreen(
         )
     }
 
+    } // ProvideLyricsClock
+
     if (showLyricsEditorDialog) {
         LyricsEditorBottomSheet(
+            repository = musicViewModel.getMusicRepository(),
+            onPicked = { musicViewModel.reloadPickedLyrics() },
             lyricsData = lyrics,
             songTitle = song?.title ?: stringResource(R.string.common_unknown),
             initialTimeOffset = lyricsTimeOffset,

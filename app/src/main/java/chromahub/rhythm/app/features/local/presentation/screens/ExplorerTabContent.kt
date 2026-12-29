@@ -6,6 +6,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import androidx.compose.ui.res.pluralStringResource
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -306,7 +307,7 @@ fun SingleCardExplorerContent(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (hasStoragePermission) "Permission Granted" else "Grant Permission",
+                            text = if (hasStoragePermission) stringResource(R.string.explorer_access_granted) else stringResource(R.string.explorer_grant_access),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -974,7 +975,7 @@ fun SingleCardExplorerContent(
                         }
                     } else {
                         Text(
-                            "Add ${folderSongsForPlaylist.size} ${if (folderSongsForPlaylist.size == 1) "song" else "songs"} to a new playlist",
+                            context.getString(R.string.folder_playlist_summary, pluralStringResource(R.plurals.settings_count_songs, folderSongsForPlaylist.size, folderSongsForPlaylist.size)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1098,7 +1099,7 @@ fun getStorageRoots(
                         }
                         
                         if (canAccess && !items.any { it.path == storageRoot.absolutePath }) {
-                            val storageName = if (index == 0) "Internal Storage" else "SD Card ${if (index > 1) index else ""}".trim()
+                            val storageName = if (index == 0) context.getString(R.string.native_internal_storage) else context.getString(R.string.explorer_sd_card) + if (index > 1) " $index" else ""
                             items.add(ExplorerItem(
                                 name = storageName,
                                 path = storageRoot.absolutePath,
@@ -1121,7 +1122,7 @@ fun getStorageRoots(
                     val primaryExternal = Environment.getExternalStorageDirectory()
                     if (primaryExternal.exists() && !items.any { it.path == primaryExternal.absolutePath }) {
                         items.add(0, ExplorerItem(
-                            name = "Internal Storage",
+                            name = context.getString(R.string.native_internal_storage),
                             path = primaryExternal.absolutePath,
                             isDirectory = true,
                             itemCount = 0,
@@ -1139,7 +1140,7 @@ fun getStorageRoots(
             val internalStorage = Environment.getExternalStorageDirectory()
             if (internalStorage.exists()) {
                 items.add(ExplorerItem(
-                    name = "Internal Storage",
+                    name = context.getString(R.string.native_internal_storage),
                     path = internalStorage.absolutePath,
                     isDirectory = true,
                     itemCount = 0,
@@ -1162,7 +1163,7 @@ fun getStorageRoots(
                     }
                     
                     if (sdCardRoot.exists() && sdCardRoot.canRead()) {
-                        val storageName = "SD Card ${if (index > 1) index else ""}"
+                        val storageName = context.getString(R.string.explorer_sd_card) + if (index > 1) " $index" else ""
                         items.add(ExplorerItem(
                             name = storageName.trim(),
                             path = sdCardRoot.absolutePath,
@@ -1186,7 +1187,7 @@ fun getStorageRoots(
                         !items.any { it.path == file.absolutePath }) {
                         
                         items.add(ExplorerItem(
-                            name = "Removable Storage (${file.name})",
+                            name = context.getString(R.string.explorer_removable, file.name),
                             path = file.absolutePath,
                             isDirectory = true,
                             itemCount = 0,
@@ -1980,7 +1981,7 @@ fun FolderItem(
                     Spacer(modifier = Modifier.width(6.dp))
 
                     Text(
-                        text = "$songCount ${if (songCount == 1) "track" else "tracks"}",
+                        text = pluralStringResource(R.plurals.settings_count_songs, songCount, songCount),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2025,7 +2026,7 @@ fun ExplorerBreadcrumb(
             val basePath = "/storage/emulated/0"
             val rest = if (rawSegments.size > 3) rawSegments.subList(3, rawSegments.size) else emptyList()
             val segments = mutableListOf<Pair<String, String>>()
-            segments.add("Internal Storage" to basePath)
+            segments.add(context.getString(R.string.native_internal_storage) to basePath)
             var current = basePath
             for (s in rest) {
                 current = "$current/$s"
@@ -2267,7 +2268,7 @@ fun ExplorerItemCard(
                         ) {
                             Icon(
                                 imageVector = when (item.name) {
-                                    "Internal Storage" -> RhythmIcons.Storage
+                                    context.getString(R.string.native_internal_storage) -> RhythmIcons.Storage
                                     else -> MaterialSymbolIcon("sd_storage")
                                 },
                                 contentDescription = stringResource(R.string.explorer_item_icon_description, item.name),
@@ -2375,7 +2376,7 @@ fun ExplorerItemCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "${item.itemCount} ${if (item.itemCount == 1) "track" else "tracks"}",
+                                text = pluralStringResource(R.plurals.settings_count_songs, item.itemCount, item.itemCount),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

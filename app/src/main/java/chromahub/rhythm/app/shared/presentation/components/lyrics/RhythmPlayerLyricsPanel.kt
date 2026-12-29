@@ -97,7 +97,10 @@ internal fun RhythmPlayerLyricsPanel(
     val haptic = LocalHapticFeedback.current
     val hasLyrics = lyrics?.hasLyrics() == true && lyrics.isErrorMessage().not()
 
-    val verticalFadeModifier = Modifier
+    // A full-panel DstIn mask requires a large offscreen texture on every sweep.
+    // Tablet rows already fade by distance from the current line.
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
+    val verticalFadeModifier = if (wide) Modifier else Modifier
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
@@ -357,7 +360,7 @@ internal fun RhythmPlayerLyricsPanel(
                                 if (!lyrics.source.isNullOrBlank()) {
                                     Spacer(Modifier.height(24.dp))
                                     Text(
-                                        text = stringResource(R.string.lyrics_source_attribution, lyrics.source),
+                                        text = lyricsAttribution(lyrics.source),
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.Normal,
                                             letterSpacing = 0.5.sp

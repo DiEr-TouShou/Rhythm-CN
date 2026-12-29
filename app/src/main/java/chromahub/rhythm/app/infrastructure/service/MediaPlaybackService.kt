@@ -557,9 +557,54 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
         const val UPDATE_CURRENT_ITEM_METADATA = QueueTimelinePolicy.CMD_UPDATE_CURRENT_ITEM_METADATA
     }
 
+    internal var lyricDiscontinuity = 0L
+        private set
+
+    // Called from the Compose frame callback on the same main looper as the player.
+    internal fun lyricPositionMs(id: String?): Long? {
+        if (!::player.isInitialized || player.currentMediaItem?.mediaId != id) return null
+        return player.currentPosition
+    }
+
+    internal val lyricSpeed: Float
+        get() = if (::player.isInitialized) player.playbackParameters.speed else 1f
+
+    private val desktopLyrics by lazy {
+        DesktopLyrics(this, serviceScope,
+            player = { if (::player.isInitialized && appSettings.showLyrics.value) player else null },
+            showTranslation = { appSettings.showLyricsTranslation.value })
+    }
+
+    internal fun setDesktopLyrics(songId: String, lyrics: chromahub.rhythm.app.shared.data.model.LyricsData?) {
+        desktopLyrics.submit(songId, lyrics)
+    }
+
+    private fun grantSystemUiArtworkAccess() {
+        val target = "com.android.systemui"
+        try {
+            val info = packageManager.getApplicationInfo(target, 0)
+            if (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0) return
+            for (kind in listOf("song", "album")) {
+                grantUriPermission(
+                    target,
+                    "content://${RhythmAlbumArtProvider.PROVIDER_AUTHORITY}/$kind".toUri(),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                )
+            }
+        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+            Log.d(TAG, "No standard SystemUI package")
+        } catch (e: SecurityException) {
+            Log.w(TAG, "SystemUI artwork permission unavailable", e)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        // Android 12 SystemUI may read artwork straight from session metadata
+        // before connecting as a controller. Grant access before publishing it.
+        grantSystemUiArtworkAccess()
         instanceForWidgetAndLyricsOnly = this
+        desktopLyrics.start()
         Log.d(TAG, "Service created")
 
         setMediaNotificationProvider(
@@ -1266,6 +1311,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             }
             
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                desktopLyrics.resetClock()
                 musicHapticsController?.isPlaybackActive = isPlaying
                 SessionMarker.updateBreadcrumb(
                     applicationContext,
@@ -1337,6 +1383,8 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 newPosition: Player.PositionInfo,
                 reason: Int
             ) {
+                lyricDiscontinuity++
+                desktopLyrics.resetClock()
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && appSettings.broadcastStatusEnabled.value) {
                     statusBroadcaster.broadcastPlaystateChanged(
                         isPlaying = isPlaybackActiveForBroadcast(player),
@@ -1808,46 +1856,55 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         }, androidx.core.content.ContextCompat.getMainExecutor(applicationContext))
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        desktopLyrics.refresh()
+        if (::customCommands.isInitialized) {
+            createCustomCommands()
+            updateCustomLayout()
+        }
+    }
+
     private fun createCustomCommands() {
         customCommands = listOf(
             CommandButton.Builder(CommandButton.ICON_SHUFFLE_OFF)
-                .setDisplayName("Shuffle mode")
+                .setDisplayName(getString(chromahub.rhythm.app.R.string.player_shuffle_on_action))
                 .setSessionCommand(
                     SessionCommand(SHUFFLE_MODE_ON, Bundle.EMPTY)
                 )
                 .build(),
             CommandButton.Builder(CommandButton.ICON_SHUFFLE_ON)
-                .setDisplayName("Shuffle mode")
+                .setDisplayName(getString(chromahub.rhythm.app.R.string.player_shuffle_off_action))
                 .setSessionCommand(
                     SessionCommand(SHUFFLE_MODE_OFF, Bundle.EMPTY)
                 )
                 .build(),
             CommandButton.Builder(CommandButton.ICON_REPEAT_OFF)
-                .setDisplayName("Repeat mode")
+                .setDisplayName(getString(chromahub.rhythm.app.R.string.player_repeat_all_action))
                 .setSessionCommand(
                     SessionCommand(REPEAT_MODE_ALL, Bundle.EMPTY)
                 )
                 .build(),
             CommandButton.Builder(CommandButton.ICON_REPEAT_ALL)
-                .setDisplayName("Repeat mode")
+                .setDisplayName(getString(chromahub.rhythm.app.R.string.player_repeat_one_action))
                 .setSessionCommand(
                     SessionCommand(REPEAT_MODE_ONE, Bundle.EMPTY)
                 )
                 .build(),
             CommandButton.Builder(CommandButton.ICON_REPEAT_ONE)
-                .setDisplayName("Repeat mode")
+                .setDisplayName(getString(chromahub.rhythm.app.R.string.player_repeat_off_action))
                 .setSessionCommand(
                     SessionCommand(REPEAT_MODE_OFF, Bundle.EMPTY)
                 )
                 .build(),
             // Favorite commands - use custom icons via extras bundle
             createCustomIconButton(
-                "Add to favorites",
+                getString(chromahub.rhythm.app.R.string.player_fav_add_action),
                 FAVORITE_ON,
                 chromahub.rhythm.app.R.drawable.ic_favorite_border
             ),
             createCustomIconButton(
-                "Remove from favorites",
+                getString(chromahub.rhythm.app.R.string.player_fav_remove_action),
                 FAVORITE_OFF,
                 chromahub.rhythm.app.R.drawable.ic_favorite_filled
             )
@@ -2536,18 +2593,16 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         }
 
         override fun seekToPrevious() {
-            val service = serviceRef.get()
-            if (service == null || !service.skipWithCrossfade(toNext = false)) {
-                super.seekToPrevious()
-            }
-        }
-
-        override fun seekToPreviousMediaItem() {
-            val service = serviceRef.get()
-            if (service == null || !service.skipWithCrossfade(toNext = false)) {
+            val service = serviceRef.get() ?: return super.seekToPrevious()
+            if (!hasPreviousMediaItem() ||
+                (service.appSettings.restartPrevious.value && currentPosition > service.SKIP_PREVIOUS_REWIND_THRESHOLD_MS)) {
+                super.seekTo(0L)
+            } else if (!service.skipWithCrossfade(toNext = false)) {
                 super.seekToPreviousMediaItem()
             }
         }
+
+        override fun seekToPreviousMediaItem() = seekToPrevious()
 
         override fun seekToDefaultPosition(mediaItemIndex: Int) {
             val service = serviceRef.get()
@@ -2676,7 +2731,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             return false
         }
 
-        if (!toNext && playerToUse.currentPosition > SKIP_PREVIOUS_REWIND_THRESHOLD_MS) {
+        if (!toNext && appSettings.restartPrevious.value && playerToUse.currentPosition > SKIP_PREVIOUS_REWIND_THRESHOLD_MS) {
             Log.d(TAG, "Previous skip past ${SKIP_PREVIOUS_REWIND_THRESHOLD_MS}ms, restarting track")
             return false
         }
@@ -2819,6 +2874,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
     }
 
     override fun onDestroy() {
+        desktopLyrics.stop()
         instanceForWidgetAndLyricsOnly = null
         Log.d(TAG, "Service being destroyed")
 
@@ -3556,22 +3612,22 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                     }
                     val devName = usbBitPerfectStatus?.deviceName?.takeIf { it.isNotBlank() }
                         ?: usbDevice.productName?.toString()?.takeIf { it.isNotBlank() }
-                    outputDeviceName = devName ?: "External USB DAC"
+                    outputDeviceName = devName ?: getString(chromahub.rhythm.app.R.string.quality_device_usb)
                 }
                 isBt -> {
                     outputDeviceType = "Bluetooth (A2DP)"
                     val devName = mediaRouterSelectedRoute?.name?.takeIf { !mediaRouterSelectedRoute.isDefault && it.isNotBlank() }
                         ?: bluetoothDevice?.productName?.toString()?.takeIf { it.isNotBlank() }
-                    outputDeviceName = devName ?: "Bluetooth Audio Device"
+                    outputDeviceName = devName ?: getString(chromahub.rhythm.app.R.string.quality_device_bt)
                 }
                 isWired -> {
                     outputDeviceType = "Wired Headphones (3.5mm)"
                     val devName = wiredDevice.productName?.toString()?.takeIf { it.isNotBlank() }
-                    outputDeviceName = devName ?: "Wired Audio Output"
+                    outputDeviceName = devName ?: getString(chromahub.rhythm.app.R.string.quality_device_wired)
                 }
                 else -> {
                     outputDeviceType = "Built-in Speaker"
-                    outputDeviceName = "Device Speaker"
+                    outputDeviceName = getString(chromahub.rhythm.app.R.string.quality_device_speaker)
                 }
             }
 
@@ -3625,12 +3681,12 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 }
                 isUsb && usbRoutingRequested && sourceSampleRate > 0 && sourceSampleRate != nativeHalSampleRate -> {
                     isResampled = true
-                    resamplingDesc = "Resampled to ${PlaybackQualityInfo.formatSampleRate(nativeHalSampleRate)} • Bit-perfect USB mixer unavailable for ${PlaybackQualityInfo.formatSampleRate(sourceSampleRate)}"
+                    resamplingDesc = getString(chromahub.rhythm.app.R.string.quality_resample_usb, PlaybackQualityInfo.formatSampleRate(nativeHalSampleRate), PlaybackQualityInfo.formatSampleRate(sourceSampleRate))
                 }
                 isBt && btSampleRate != null && btSampleRate > 0 && sourceSampleRate > 0 -> {
                     if (btSampleRate != sourceSampleRate) {
                         isResampled = true
-                        resamplingDesc = "Resampled from ${PlaybackQualityInfo.formatSampleRate(sourceSampleRate)} to ${PlaybackQualityInfo.formatSampleRate(btSampleRate)} by Bluetooth stack"
+                        resamplingDesc = getString(chromahub.rhythm.app.R.string.quality_resample_bt, PlaybackQualityInfo.formatSampleRate(sourceSampleRate), PlaybackQualityInfo.formatSampleRate(btSampleRate))
                     } else {
                         isResampled = false
                         resamplingDesc = "Direct sample rate match (${PlaybackQualityInfo.formatSampleRate(sourceSampleRate)})"
@@ -3657,43 +3713,43 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
 
             val outputQualityStatus: String = when {
                 isBitPerfect -> {
-                    "Bit-Perfect • Direct 1:1 hardware pass-through"
+                    getString(chromahub.rhythm.app.R.string.quality_direct)
                 }
                 isUsb && usbRoutingRequested -> {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        "USB Mixer Fallback • Bit-perfect mixer requires Android 14+"
+                        getString(chromahub.rhythm.app.R.string.quality_mixer_old)
                     } else {
-                        "USB Mixer Fallback • DAC/HAL did not advertise matching bit-perfect mixer"
+                        getString(chromahub.rhythm.app.R.string.quality_mixer_missing)
                     }
                 }
                 isBt -> {
                     val isLossyBt = btCodec in listOf("SBC", "AAC")
                     when {
-                        isLossyBt -> "Compressed via Bluetooth (${btCodec ?: "A2DP"}) • Lossy output"
-                        isResampled -> "Resampled to ${PlaybackQualityInfo.formatSampleRate(btSampleRate ?: 48000)} • Bluetooth limit"
-                        else -> "Full quality output • Hi-Res Bluetooth (${btCodec ?: "LDAC"})"
+                        isLossyBt -> getString(chromahub.rhythm.app.R.string.quality_bt_lossy, btCodec ?: "A2DP")
+                        isResampled -> getString(chromahub.rhythm.app.R.string.quality_bt_limit, PlaybackQualityInfo.formatSampleRate(btSampleRate ?: 48000))
+                        else -> getString(chromahub.rhythm.app.R.string.quality_bt_full, btCodec ?: "LDAC")
                     }
                 }
                 sourceSampleRate > nativeHalSampleRate && !isBitPerfect -> {
-                    "Resampled to ${PlaybackQualityInfo.formatSampleRate(nativeHalSampleRate)} • Capped by Android audio HAL"
+                    getString(chromahub.rhythm.app.R.string.quality_hal_limit, PlaybackQualityInfo.formatSampleRate(nativeHalSampleRate))
                 }
                 decodedBitDepth > 16 && !isPcmFloatSupported -> {
-                    "Truncated to 16-bit • Device lacks Hi-Fi float support"
+                    getString(chromahub.rhythm.app.R.string.quality_truncated)
                 }
                 decoderName.isNotBlank() && !isHardwareDecoder && sourceCodec in listOf("FLAC", "AAC", "MP3") -> {
-                    "Software decoder fallback • ${decoderName.substringAfterLast('.')}"
+                    getString(chromahub.rhythm.app.R.string.quality_decoder_fallback, decoderName.substringAfterLast('.'))
                 }
                 detectedQuality.qualityType == AudioQualityDetector.QualityType.DOLBY_ATMOS -> {
-                    "Spatial Audio • Full object rendering reproduced"
+                    getString(chromahub.rhythm.app.R.string.quality_spatial)
                 }
                 detectedQuality.isDolby || detectedQuality.isDTS || detectedQuality.qualityType == AudioQualityDetector.QualityType.MPEG_H_3D -> {
-                    "Multichannel surround sound • Full quality reproduced"
+                    getString(chromahub.rhythm.app.R.string.quality_multi)
                 }
                 detectedQuality.isLossless -> {
-                    "Full quality output • Matched device capability"
+                    getString(chromahub.rhythm.app.R.string.quality_matched)
                 }
                 else -> {
-                    "Full source quality reproduced"
+                    getString(chromahub.rhythm.app.R.string.quality_full)
                 }
             }
 

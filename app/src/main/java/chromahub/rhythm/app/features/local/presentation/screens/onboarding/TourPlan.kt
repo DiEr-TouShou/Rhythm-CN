@@ -184,6 +184,7 @@ object TourPlanBuilder {
             variant: StepVariant = StepVariant.COMPACT,
             reason: String = ""
         ) {
+            if (step == OnboardingStep.UPDATER && !chromahub.rhythm.app.BuildConfig.CN_UPDATES_AVAILABLE) return
             if (steps.none { it.step == step }) {
                 steps += TourStepSpec(step, act, variant, reason)
             }

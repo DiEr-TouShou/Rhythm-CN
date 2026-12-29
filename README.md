@@ -10,6 +10,8 @@
 # Project Rhythm
 **Your Music, Your Rhythm.**
 
+> **Rhythm CN fork:** This repository is a China-localized, GPLv3-licensed derivative of Project Rhythm by Team ChromaHub. See [README_CN.md](README_CN.md) for build instructions, release notes, and source/third-party attribution.
+
 <a href="https://trendshift.io/repositories/15217" target="_blank"><img src="https://trendshift.io/api/badge/repositories/15217" alt="cromaguy%2FRhythm | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
 [![Platform](https://img.shields.io/badge/Android-34A853?style=flat-square&logo=android&logoColor=white)](https://android.com)
@@ -17,13 +19,13 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7c4dff?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![License](https://img.shields.io/badge/License-GPL_v3-4285f4?style=flat-square)](docs/LICENSE)
 <br>
-[![Release](https://img.shields.io/github/v/release/cromaguy/Rhythm?style=flat-square&logo=github&color=673ab7&logoColor=white)](https://github.com/cromaguy/Rhythm/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/cromaguy/Rhythm/total?style=flat-square&logo=download&color=00bcd4&logoColor=white)](https://github.com/cromaguy/Rhythm/releases)
-[![Stars](https://img.shields.io/github/stars/cromaguy/Rhythm?style=flat-square&logo=star&color=ffc107&logoColor=white)](https://github.com/cromaguy/Rhythm/stargazers)
+[![Release](https://img.shields.io/github/v/release/DiEr-TouShou/Rhythm-CN?style=flat-square&logo=github&color=673ab7&logoColor=white)](https://github.com/DiEr-TouShou/Rhythm-CN/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/DiEr-TouShou/Rhythm-CN/total?style=flat-square&logo=download&color=00bcd4&logoColor=white)](https://github.com/DiEr-TouShou/Rhythm-CN/releases)
+[![Stars](https://img.shields.io/github/stars/DiEr-TouShou/Rhythm-CN?style=flat-square&logo=star&color=ffc107&logoColor=white)](https://github.com/DiEr-TouShou/Rhythm-CN/stargazers)
 [<img src="https://shields.rbtlog.dev/simple/chromahub.rhythm.app?style=flat-square" alt="RB shield">](https://shields.rbtlog.dev/chromahub.rhythm.app)
 [![Translation status](https://hosted.weblate.org/widget/rhythm/strings/svg-badge.svg)](https://hosted.weblate.org/engage/rhythm/)
 
-### [🌐 Website](https://rhythmweb.vercel.app/) • [▶️ Google Play](https://play.google.com/store/apps/details?id=chromahub.rhythm.play) • [📥 Download](https://github.com/cromaguy/Rhythm/releases/latest) • [🎧 Discord](https://discord.gg/XjPyUYPQYc) • [💬 Telegram](https://t.me/RhythmSupport) • [📖 Wiki](https://github.com/cromaguy/Rhythm/wiki)
+### [🌐 Website](https://rhythmweb.vercel.app/) • [▶️ Google Play](https://play.google.com/store/apps/details?id=chromahub.rhythm.play) • [📥 Download](https://github.com/DiEr-TouShou/Rhythm-CN/releases/latest) • [🎧 Discord](https://discord.gg/XjPyUYPQYc) • [💬 Telegram](https://t.me/RhythmSupport) • [📖 Wiki](https://github.com/cromaguy/Rhythm/wiki)
 
 </div>
 

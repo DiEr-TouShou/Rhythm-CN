@@ -264,10 +264,10 @@ fun AboutScreen(
             item {
                 val appInfo = context.applicationInfo
                 val buildType = when {
-                    BuildConfig.DEBUG -> "Debug"
-                    BuildConfig.IS_NIGHTLY -> "Nightly"
-                    BuildConfig.VERSION_NAME.contains("Beta", ignoreCase = true) -> "Beta"
-                    else -> "Stable"
+                    BuildConfig.DEBUG -> context.getString(R.string.option_debug)
+                    BuildConfig.IS_NIGHTLY -> context.getString(R.string.option_nightly)
+                    BuildConfig.VERSION_NAME.contains("Beta", ignoreCase = true) -> context.getString(R.string.option_beta)
+                    else -> context.getString(R.string.option_stable)
                 }
                 val buildVariant = if (BuildConfig.FLAVOR.isNotBlank()) {
                     "$buildType (${BuildConfig.FLAVOR})"
@@ -284,7 +284,7 @@ fun AboutScreen(
                     ProjectDetailCardData(
                         icon = RhythmIcons.Info,
                         label = context.getString(R.string.settings_about_version_label),
-                        value = BuildConfig.VERSION_NAME
+                        value = BuildConfig.VERSION_NAME.replaceFirst("-", "\n")
                     ),
                     ProjectDetailCardData(
                         icon = MaterialSymbolIcon("build"),
@@ -304,13 +304,13 @@ fun AboutScreen(
                     ProjectDetailCardData(
                         icon = MaterialSymbolIcon("perm_device_information", filled = true),
                         label = stringResource(R.string.settings_category_native_capabilities_title),
-                        value = "${Build.BRAND} • Hardware Audio",
+                        value = context.getString(R.string.about_hw_audio, Build.BRAND),
                         onClick = { onNavigateTo?.invoke(SettingsRoutes.NATIVE_CAPABILITIES) }
                     ),
                     ProjectDetailCardData(
                         icon = MaterialSymbolIcon("graphic_eq", filled = true),
                         label = stringResource(R.string.settings_category_external_capabilities_title),
-                        value = "Software Engine • Codecs",
+                        value = context.getString(R.string.about_sw_engine),
                         onClick = { onNavigateTo?.invoke(SettingsRoutes.EXTERNAL_CAPABILITIES) }
                     )
                 )
@@ -349,7 +349,7 @@ fun AboutScreen(
                         onClick = {
                             val allInfo = buildString {
                                 appendLine("=== Rhythm System Information ===")
-                                appendLine("App: Rhythm")
+                                appendLine("App: Rhythm CN")
                                 appendLine("Version: ${BuildConfig.VERSION_NAME}")
                                 appendLine("Build: ${BuildConfig.VERSION_CODE} ($buildVariant)")
                                 appendLine("Target SDK: ${appInfo.targetSdkVersion}")
@@ -394,7 +394,7 @@ fun AboutScreen(
                             context = context,
                             haptics = haptics,
                             name = "Izzy",
-                            role = "Manages updates on IzzyOnDroid",
+                            role = context.getString(R.string.about_role_updates, "IzzyOnDroid"),
                             githubUsername = "IzzySoft",
                             avatarUrl = "https://github.com/IzzySoft.png"
                         ),
@@ -402,7 +402,7 @@ fun AboutScreen(
                             context = context,
                             haptics = haptics,
                             name = "linsui",
-                            role = "Manages updates on F-Droid",
+                            role = context.getString(R.string.about_role_updates, "F-Droid"),
                             githubUsername = "linsui",
                             avatarUrl = "https://github.com/linsui.png"
                         ),
@@ -410,7 +410,7 @@ fun AboutScreen(
                             context = context,
                             haptics = haptics,
                             name = "Licaon_Kter",
-                            role = "Manages updates on F-Droid",
+                            role = context.getString(R.string.about_role_updates, "F-Droid"),
                             githubUsername = "licaon-kter",
                             avatarUrl = "https://github.com/licaon-kter.png"
                         )
@@ -430,7 +430,7 @@ fun AboutScreen(
                             context = context,
                             haptics = haptics,
                             name = "theovilardo",
-                            role = "Guide & PixelPlayer's Lead Dev",
+                            role = context.getString(R.string.about_role_guide_dev, "PixelPlayer"),
                             githubUsername = "theovilardo",
                             avatarUrl = "https://github.com/theovilardo.png"
                         ),
@@ -438,7 +438,7 @@ fun AboutScreen(
                             context = context,
                             haptics = haptics,
                             name = "Nick",
-                            role = "Guide & Gramophone's Maintainer",
+                            role = context.getString(R.string.about_role_guide_maintainer),
                             githubUsername = "nift4",
                             avatarUrl = "https://github.com/nift4.png"
                         ),
@@ -446,7 +446,7 @@ fun AboutScreen(
                             context = context,
                             haptics = haptics,
                             name = "vivi",
-                            role = "Guide & Vivi Music's Lead Dev",
+                            role = context.getString(R.string.about_role_guide_dev, "Vivi Music"),
                             githubUsername = "vivizzz007",
                             avatarUrl = "https://github.com/vivizzz007.png"
                         ),
@@ -454,7 +454,7 @@ fun AboutScreen(
                             context = context,
                             haptics = haptics,
                             name = "Alex",
-                            role = "Lyrically API's Lead Dev",
+                            role = context.getString(R.string.about_role_lyrics),
                             githubUsername = "Paxsenix0",
                             avatarUrl = "https://github.com/Paxsenix0.png"
                         )
@@ -474,7 +474,7 @@ fun AboutScreen(
                             context = context,
                             haptics = haptics,
                             name = "itzKane",
-                            role = "UI Concept Designer",
+                            role = context.getString(R.string.about_role_design),
                             githubUsername = "soykane",
                             avatarUrl = "https://github.com/soykane.png"
                         )
@@ -491,29 +491,6 @@ fun AboutScreen(
 
             item {
                 val actionItems = listOf(
-                    toMaterial3SettingsItem(
-                        context = context,
-                        hapticFeedback = haptics,
-                        item = SettingItem(
-                            icon = RhythmIcons.Download,
-                            title = context.getString(R.string.settings_about_check_updates),
-                            description = context.getString(R.string.updates_check_again),
-                            onClick = {
-                                appUpdaterViewModel.checkForUpdates(force = true)
-                                onNavigateToUpdates?.invoke()
-                            }
-                        )
-                    ),
-                    toMaterial3SettingsItem(
-                        context = context,
-                        hapticFeedback = haptics,
-                        item = SettingItem(
-                            icon = RhythmIcons.BugReport,
-                            title = context.getString(R.string.settings_about_report_bug),
-                            description = "github.com/cromaguy/Rhythm/issues",
-                            onClick = { openUrl("https://github.com/cromaguy/Rhythm/issues") }
-                        )
-                    ),
                     toMaterial3SettingsItem(
                         context = context,
                         hapticFeedback = haptics,

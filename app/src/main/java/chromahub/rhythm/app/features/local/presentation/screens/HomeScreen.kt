@@ -7,6 +7,7 @@
 
 package chromahub.rhythm.app.features.local.presentation.screens
 
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
@@ -2160,7 +2161,7 @@ private fun ModernRecentSongCard(
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
-                    text = song.artist,
+                    text = song.artist.artistLabel(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -2425,7 +2426,7 @@ private fun ModernFeaturedSection(
                             if (showArtistName) {
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = album.artist,
+                                    text = album.artist.artistLabel(),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -2604,7 +2605,7 @@ private fun ModernFeaturedSection(
                         if (showArtistName) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = album.artist,
+                                text = album.artist.artistLabel(),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -2951,7 +2952,7 @@ private fun ModernAlbumCard(
                 )
 
                 Text(
-                    text = album.artist,
+                    text = album.artist.artistLabel(),
                     style = when (widthSizeClass) {
                         WindowWidthSizeClass.Compact -> MaterialTheme.typography.bodySmall
                         WindowWidthSizeClass.Medium -> MaterialTheme.typography.bodyMedium

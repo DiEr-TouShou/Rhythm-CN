@@ -5,6 +5,7 @@
 
 package chromahub.rhythm.app.shared.presentation.screens.player
 
+import chromahub.rhythm.app.shared.presentation.outputLabel
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -2165,7 +2166,7 @@ fun ExpressivePlayerScreen(
                                 RhythmGroupedButton(
                                     size = RhythmButtonSize.Small
                                 ) {
-                                    val deviceName = location?.name ?: "Output"
+                                    val deviceName = location?.outputLabel() ?: stringResource(R.string.quality_audio_output)
                                     val deviceTextStyle = when {
                                         deviceName.length > 28 -> MaterialTheme.typography.labelLarge
                                         deviceName.length > 18 -> MaterialTheme.typography.titleSmall
@@ -2720,7 +2721,7 @@ fun ExpressivePlayerScreen(
         val autoEQProfiles by musicViewModel.autoEQProfiles.collectAsState()
         
         chromahub.rhythm.app.shared.presentation.components.dialogs.AutoEQSuggestionDialog(
-            deviceName = location?.name ?: detectedDevice!!.name,
+            deviceName = location?.outputLabel() ?: detectedDevice!!.name,
             savedDevice = detectedDevice!!,
             equalizerEnabled = equalizerEnabled,
             onApplyProfile = {

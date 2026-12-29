@@ -81,8 +81,8 @@ object LanguageHelper {
         LanguageOption("uk", "Ukrainian", "Українська", 66),
         LanguageOption("uz", "Uzbek", "Oʻzbekcha", 0),
         LanguageOption("vi", "Vietnamese", "Tiếng Việt", 66),
-        LanguageOption("zh", "Chinese (Simplified)", "简体中文", 69),
-        LanguageOption("zh-TW", "Chinese (Traditional)", "繁體中文", 68)
+        LanguageOption("zh", "Chinese (Simplified)", "简体中文", 100),
+        LanguageOption("zh-TW", "Chinese (Traditional)", "繁體中文", 100)
     )
     
     fun getCurrentLanguage(context: Context): String {

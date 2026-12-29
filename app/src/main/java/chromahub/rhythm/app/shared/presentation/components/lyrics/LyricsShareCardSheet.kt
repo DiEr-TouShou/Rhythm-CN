@@ -236,8 +236,8 @@ fun LyricsShareCardSheet(
             ) {
                 RhythmToggleButtonGroup(
                     options = listOf(
-                        RhythmToggleOption(text = "Song Card", icon = MaterialSymbolIcon("album", filled = true)),
-                        RhythmToggleOption(text = "Quote", icon = MaterialSymbolIcon("format_quote", filled = true))
+                        RhythmToggleOption(text = stringResource(R.string.lyrics_share_song_card), icon = MaterialSymbolIcon("album", filled = true)),
+                        RhythmToggleOption(text = stringResource(R.string.lyrics_share_quote), icon = MaterialSymbolIcon("format_quote", filled = true))
                     ),
                     selectedIndices = setOf(if (cardMode == ShareCardMode.SONG_CARD) 0 else 1),
                     onToggle = { index ->
@@ -378,7 +378,7 @@ fun LyricsShareCardSheet(
                             },
                             type = RhythmButtonType.Tonal,
                             size = RhythmButtonSize.Large,
-                            text = "Cancel",
+                            text = stringResource(R.string.action_cancel),
                             isFirst = true,
                             isLast = false
                         )
@@ -403,7 +403,7 @@ fun LyricsShareCardSheet(
                             enabled = previewBitmap != null,
                             type = RhythmButtonType.Filled,
                             size = RhythmButtonSize.Large,
-                            text = "Share Card",
+                            text = stringResource(R.string.recap_share_title),
                             icon = MaterialSymbolIcon("share"),
                             isFirst = false,
                             isLast = true

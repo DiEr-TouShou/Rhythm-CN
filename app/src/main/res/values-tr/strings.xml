@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">Ana sayfa</string>
     <string name="library">Kütüphane</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">Medya oynatma kontrolleri</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">Rhythm Müzik - 9 duyarlı düzen, Material 3 tasarım ve gerçek zamanlı durum güncellemeleriyle Oynatmayı Kontrol Edin</string>
-    <string name="widget_name_glance">Rhythm Müzik</string>
+    <string name="widget_name_glance">Rhythm CN Müzik</string>
     <string name="unknown_artist">Bilinmeyen sanatçı</string>
     <string name="play_pause">Oynat/Duraklat</string>
     <!-- Widget Settings -->
@@ -301,7 +301,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">Devre Dışı</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">Ayarlar</string>
     <string name="home_no_featured_albums">Öne Çıkan Albüm Yok</string>
     <string name="home_no_featured_albums_desc">Öne çıkan içeriği görmek için kitaplığınıza birkaç albüm ekleyin</string>
@@ -401,7 +401,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">Reddet</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">Ana sayfa</string>
     <string name="common_library">Kütüphane</string>
     <!-- Splash/Loading -->
@@ -880,7 +880,7 @@
     <string name="cd_no_song_playing">Şarkı çalmıyor</string>
     <string name="cd_search">Ara</string>
     <string name="cd_view_all">Tümünü görüntüle</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">Çalma listesinden kaldır</string>
     <string name="cd_change_language">Dili Değiştir</string>
     <string name="cd_open_settings">Açık</string>

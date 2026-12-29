@@ -5,6 +5,7 @@
 
 package chromahub.rhythm.app.shared.presentation.components.player
 
+import chromahub.rhythm.app.shared.presentation.artistLabel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,7 +82,7 @@ fun MiniPlayerContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AutoScrollingTextOnDemand(
-                            text = currentSong.artist,
+                            text = currentSong.artist.artistLabel(),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontSize = artistFontSize.sp,
                                 color = subtextColor

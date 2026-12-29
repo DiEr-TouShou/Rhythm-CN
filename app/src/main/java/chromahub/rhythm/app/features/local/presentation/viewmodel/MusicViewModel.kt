@@ -4567,6 +4567,21 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            // Paused sessions have no progress ticker. Keep the time label and
+            // scrubber in sync after Previous, queue changes and media-key seeks.
+            if (isRestoringQueue) return
+            val position = newPosition.positionMs.coerceAtLeast(0L)
+            lastMonotonicPositionMs = position
+            _currentPositionMs.value = position
+            val duration = mediaController?.let { resolvePlaybackDuration(it) } ?: 0L
+            if (duration > 0) _progress.value = (position.toFloat() / duration).coerceIn(0f, 1f)
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             Log.d(TAG, "Media item transition: ${mediaItem?.mediaId}, reason: $reason")
 
@@ -4831,6 +4846,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         return _currentSong.value?.duration?.takeIf { it > 0 } ?: 0L
     }
 
+    private var lastSentLyricIndex = -1
+
     private fun maybeBroadcastBluetoothLyricsLine(controller: MediaController) {
         val song = _currentSong.value ?: return
         val currentLyricsVal = _currentLyrics.value
@@ -4884,7 +4901,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         // Send active lyric line to service for status bar lyrics and widgets
-        if (lyricLine != lastBroadcastLyricLine) {
+        if (lyricLine != lastBroadcastLyricLine || activeIndex != lastSentLyricIndex) {
+            lastSentLyricIndex = activeIndex
             try {
                 val args = Bundle().apply {
                     putString("lyric_line", lyricLine)
@@ -6600,7 +6618,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         mediaController?.let { controller ->
             RhythmThemeEffectTrigger.onPlaybackAction(RhythmThemeGlitchAction.SKIP_PREVIOUS)
             // If current position is past the threshold, restart current song
-            if (controller.currentPosition > REWIND_THRESHOLD_MS) {
+            if (appSettings.restartPrevious.value && controller.currentPosition > REWIND_THRESHOLD_MS) {
                 Log.d(TAG, "Current position (${controller.currentPosition}ms) > threshold (${REWIND_THRESHOLD_MS}ms), restarting current song.")
                 controller.seekTo(0)
                 _progress.value = 0f // Immediately reset progress for UI
@@ -6633,7 +6651,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     // Now perform the actual seek operation
-                    controller.seekToPrevious()
+                    controller.seekToPreviousMediaItem()
                 } else {
                     Log.d(TAG, "No previous song available, restarting current song.")
                     // If no previous song, but still within threshold, restart current song
@@ -8430,6 +8448,13 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      * Fetches lyrics for the current song if settings allow, with automatic retry logic
      * Now properly handles race conditions and song changes
      */
+    private fun publishLyrics(songId: String, data: LyricsData?) {
+        if (_currentSong.value?.id != songId) return
+        _currentLyrics.value = data
+        chromahub.rhythm.app.infrastructure.service.MediaPlaybackService
+            .instanceForWidgetAndLyricsOnly?.setDesktopLyrics(songId, data)
+    }
+
     private fun fetchLyricsForCurrentSong(retryCount: Int = 0, forceRefresh: Boolean = false) {
         val song = currentSong.value ?: return
         
@@ -8480,7 +8505,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 // Verify the song hasn't changed before updating lyrics
                 if (currentSong.value?.id == fetchingSongId && isActive) {
                     currentLoadedLyricsSongId = fetchingSongId
-                    _currentLyrics.value = lyricsData
+                    publishLyrics(fetchingSongId, lyricsData)
                     Log.d(TAG, "Successfully fetched lyrics for: ${song.artist} - ${song.title}")
                 } else {
                     Log.d(TAG, "Song changed during lyrics fetch, discarding results for: ${song.title}")
@@ -8532,6 +8557,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Manually retry fetching lyrics for the current song
      */
+    fun reloadPickedLyrics() {
+        _lyricsTimeOffset.value = 0
+        fetchLyricsForCurrentSong(forceRefresh = true)
+    }
+
     fun retryFetchLyrics() {
         Log.d(TAG, "Manual retry of lyrics fetch requested")
         fetchLyricsForCurrentSong(retryCount = 0, forceRefresh = true)
@@ -8570,7 +8600,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     
                     withContext(Dispatchers.Main) {
-                        _currentLyrics.value = lyrics
+                        publishLyrics(song.id, lyrics)
                         _isLoadingLyrics.value = false
                     }
                 } else {
@@ -8712,7 +8742,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     val file = File(lyricsDir, fileName)
                     
-                    val existingLyricsData = if (file.exists()) {
+                    val picked = chromahub.rhythm.app.network.PickedLyrics.get(getApplication<Application>(), song.id)
+                    val existingLyricsData = if (picked != null) picked else if (file.exists()) {
                         try {
                             val cachedJson = file.readText()
                             Gson().fromJson(cachedJson, LyricsData::class.java)
@@ -8835,14 +8866,16 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     
-                    // Save to cache (internal storage)
-                    val json = Gson().toJson(lyricsData)
-                    file.writeText(json)
-                    
-                    repository.updateLyricsCache(artist, title, song.id, lyricsData)
+                    if (picked != null) {
+                        chromahub.rhythm.app.network.PickedLyrics.set(getApplication<Application>(), song.id, lyricsData)
+                    } else {
+                        file.writeText(Gson().toJson(lyricsData))
+                        repository.updateLyricsCache(artist, title, song.id, lyricsData)
+                    }
 
+                    if (_currentSong.value?.id != song.id) return@launch
                     // Update in-memory state
-                    _currentLyrics.value = lyricsData
+                    withContext(Dispatchers.Main) { publishLyrics(song.id, lyricsData) }
                     currentFetchingSongId = song.id
                     
                     Log.d(TAG, "Saved edited lyrics for: $title by $artist (format: $format, isSynced: $isSynced, isWordByWord: $isWordByWord)")

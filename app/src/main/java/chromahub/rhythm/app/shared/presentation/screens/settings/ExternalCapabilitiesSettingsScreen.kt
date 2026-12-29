@@ -374,13 +374,13 @@ fun ExternalCapabilitiesSettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Software Engine Bypassed",
+                            text = stringResource(R.string.audio_engine_bypassed),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "External software decoding overrides and float PCM pipeline are currently disabled. Rhythm is operating directly using standard platform media codecs.",
+                            text = stringResource(R.string.audio_engine_bypassed_desc),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

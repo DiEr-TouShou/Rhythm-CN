@@ -134,7 +134,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.io.File
 import chromahub.rhythm.app.utils.FontLoader
 import chromahub.rhythm.app.ui.theme.parseCustomColorScheme
@@ -431,19 +430,19 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
     }
 
     val statusTitle = when {
-        isCreatingBackup -> "Creating Backup..."
-        isPreparingRestore || isRestoringFromFile || isRestoringFromClipboard -> "Restoring Data..."
-        hasBackup -> "Data Backed Up"
-        else -> "No Backups Found"
+        isCreatingBackup -> context.getString(R.string.backup_status_creating)
+        isPreparingRestore || isRestoringFromFile || isRestoringFromClipboard -> context.getString(R.string.backup_status_restoring)
+        hasBackup -> context.getString(R.string.backup_status_saved)
+        else -> context.getString(R.string.backup_status_none)
     }
 
     val statusDescription = when {
-        isBusy -> "Please wait while your data is being processed safely."
+        isBusy -> context.getString(R.string.backup_status_busy)
         hasBackup -> {
-            val sdf = SimpleDateFormat("MMMM dd, yyyy • hh:mm a", Locale.getDefault())
-            "Last backup: ${sdf.format(Date(lastBackupTimestamp))}"
+            val sdf = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            context.getString(R.string.backup_status_last, sdf.format(Date(lastBackupTimestamp)))
         }
-        else -> "Protect your library, settings, and stats from accidental loss."
+        else -> context.getString(R.string.backup_status_hint)
     }
 
     val headerBlendHeight = 24.dp
@@ -796,7 +795,7 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Enter a passphrase to encrypt with AES-256-GCM, or leave blank for plain JSON.",
+                        text = stringResource(R.string.backup_encrypt_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -809,7 +808,7 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
             },
             confirmButton = {
                 Button(onClick = { launchCreateBackup(backupPassphraseState.text.toString()) }) {
-                    Text(if (backupPassphraseState.text.isNotBlank()) "Encrypt & Save" else "Save Plaintext")
+                    Text(if (backupPassphraseState.text.isNotBlank()) stringResource(R.string.backup_encrypt_save) else stringResource(R.string.backup_plain_save))
                 }
             },
             dismissButton = {
@@ -864,7 +863,7 @@ fun BackupRestoreSettingsScreen(onBackClick: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Enter the passphrase used to encrypt this backup.",
+                        text = stringResource(R.string.backup_decrypt_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

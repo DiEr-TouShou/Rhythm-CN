@@ -34,17 +34,21 @@ android {
     }
 
     defaultConfig {
-        applicationId = "chromahub.rhythm.app"
+        // Keep the release identity unless a local tablet/whitelist test explicitly overrides it.
+        val overrideApplicationId = project.findProperty("applicationIdOverride")?.toString()
+            ?.takeIf { it.isNotBlank() }
+        applicationId = overrideApplicationId ?: "io.diertoushou.rhythm"
+        buildConfigField("boolean", "CN_UPDATES_AVAILABLE", "false")
         minSdk = 26
         targetSdk = 37
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 575211434
-        versionName = overrideVersionName ?: "5.7.521.1434"
+        versionCode = overrideVersionCode ?: 575211443
+        versionName = overrideVersionName ?: "5.7.521.1434-CN-RC2.1"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
-        buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-12-09"}\"")
+        buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-12-29"}\"")
 
         val isNightly = project.findProperty("nightly")?.toString() == "true"
         buildConfigField("boolean", "IS_NIGHTLY", isNightly.toString())
@@ -68,7 +72,6 @@ android {
     productFlavors {
         create("fdroid") {
             dimension = "distribution"
-            applicationId = "chromahub.rhythm.app"
             
             // F-Droid build: Enable all features (FOSS ethos)
             buildConfigField("boolean", "ENABLE_YOUTUBE_MUSIC", "true")
@@ -85,7 +88,6 @@ android {
         
         create("github") {
             dimension = "distribution"
-            applicationId = "chromahub.rhythm.app"
             
             // GitHub releases: Enable all features (same as F-Droid)
             buildConfigField("boolean", "ENABLE_YOUTUBE_MUSIC", "true")
@@ -97,23 +99,29 @@ android {
             buildConfigField("boolean", "ENABLE_WIKIPEDIA", "true")
             buildConfigField("String", "FLAVOR", "\"github\"")
             
-            versionNameSuffix = "-gh"
+
         }
     }
 
-    val signingProperties = getProperties(".config/keystore.properties")
-    val releaseSigning = if (signingProperties != null) {
-        signingConfigs.create("release") {
+    // Keep the CN key outside the checkout. Never fall back to a debug certificate.
+    val signingPath = providers.environmentVariable("RHYTHM_CN_SIGNING_PROPERTIES")
+        .orElse(System.getProperty("user.home") + "/.android/rhythm-cn/release.properties").get()
+    val signingProperties = getProperties(signingPath)
+    val releaseSigning = signingConfigs.create("release") {
+        if (signingProperties != null) {
             keyAlias = signingProperties.property("key_alias")
             keyPassword = signingProperties.property("key_password")
             storePassword = signingProperties.property("store_password")
             storeFile = rootProject.file(signingProperties.property("store_file"))
         }
-    } else {
-        signingConfigs.getByName("debug")
     }
-
-    defaultConfig {
+    if (signingProperties == null) {
+        tasks.configureEach {
+            if (name.startsWith("package") && name.endsWith("Release") ||
+                name.startsWith("sign") && name.endsWith("ReleaseBundle")) {
+                doFirst { error("Set RHYTHM_CN_SIGNING_PROPERTIES to the Rhythm CN release signing file.") }
+            }
+        }
     }
 
     buildTypes {
@@ -138,13 +146,14 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            signingConfig = releaseSigning
+            signingConfig = signingConfigs.getByName("debug")
         }
         // Required by the macrobenchmark module for baseline profile generation.
         // Mirrors release (fully minified + signed) so the profile reflects production.
         create("benchmark") {
             initWith(buildTypes.getByName("release"))
-            signingConfig = releaseSigning
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".benchmark"
             matchingFallbacks += listOf("release")
             isDebuggable = false
         }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">الصفحة الرئيسية</string>
     <string name="library">المكتبة</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">عناصر التحكم في تشغيل الوسائط</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">موسيقى Rhythm - التحكم في التشغيل باستخدام 9 تخطيطات سريعة الاستجابة وتصميم Material 3 وتحديثات الحالة في الوقت الفعلي</string>
-    <string name="widget_name_glance">Rhythm موسيقى</string>
+    <string name="widget_name_glance">Rhythm CN موسيقى</string>
     <string name="unknown_artist">فنان غير معروف</string>
     <string name="play_pause">تشغيل/إيقاف مؤقت</string>
     <!-- Widget Settings -->
@@ -337,7 +337,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">معطل</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">الإعدادات</string>
     <string name="home_no_featured_albums">لا توجد ألبومات مميزة</string>
     <string name="home_no_featured_albums_desc">أضف بعض الألبومات إلى مكتبتك لرؤية المحتوى المميز</string>
@@ -445,7 +445,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">استبعد</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">الصفحة الرئيسية</string>
     <string name="common_library">المكتبة</string>
     <!-- Splash/Loading -->
@@ -924,7 +924,7 @@
     <string name="cd_no_song_playing">لا توجد أغنية قيد التشغيل</string>
     <string name="cd_search">بحث</string>
     <string name="cd_view_all">عرض الكل</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">إزالة من قائمة التشغيل</string>
     <string name="cd_change_language">تغيير اللغة</string>
     <string name="cd_open_settings">مفتوح</string>

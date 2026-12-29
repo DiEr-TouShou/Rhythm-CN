@@ -1038,7 +1038,7 @@ fun EqualizerScreen(
                                 String.format(Locale.ROOT, "64-bit PEQ %.1fdB", it.preampDb)
                             } ?: "64-bit PEQ"
                             Text(
-                                text = if (doublePrecisionPeqEnabled) preampLabel else "Hardware EQ",
+                                text = if (doublePrecisionPeqEnabled) preampLabel else stringResource(R.string.eq_hardware),
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
@@ -1061,7 +1061,7 @@ fun EqualizerScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Parametric Target Tuner",
+                                    text = stringResource(R.string.eq_parametric_target),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface

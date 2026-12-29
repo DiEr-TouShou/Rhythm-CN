@@ -148,10 +148,59 @@ class PlaybackStatsRepositoryTest {
         assertTrue(testHistoryFile.exists())
 
         repo.clearHistory()
-        assertEquals(emptyList<String>(), repo.getRecentlyPlayedSongIds())
-
         repo.flushPendingWrites()
         assertEquals(emptyList<String>(), repo.getRecentlyPlayedSongIds())
+        assertFalse("History file should be removed after clear and flush", testHistoryFile.exists())
+
+        val reloaded = PlaybackStatsRepository.createForTesting(mockContext, testHistoryFile, testScope)
+        assertEquals(emptyList<String>(), reloaded.getRecentlyPlayedSongIds())
+    }
+
+    @Test
+    fun clearHistory_afterQueuedWrites_doesNotRestoreOldHistory() = runBlocking {
+        val repo = PlaybackStatsRepository.createForTesting(mockContext, testHistoryFile, testScope)
+        repeat(40) { index ->
+            recordTestSong(
+                repo,
+                id = "queued_$index",
+                durationMs = 5_000L,
+                timestamp = 2_000_000L + index * 1_000L
+            )
+        }
+
+        repo.clearHistory()
+        repo.flushPendingWrites()
+
+        assertFalse("History file should stay cleared after queued writes", testHistoryFile.exists())
+        val reloaded = PlaybackStatsRepository.createForTesting(mockContext, testHistoryFile, testScope)
+        assertEquals(emptyList<String>(), reloaded.getRecentlyPlayedSongIds())
+    }
+
+    @Test
+    fun concurrentRecordAndFlush_persistsLatestHistoryWithoutTempFile() = runBlocking {
+        val repo = PlaybackStatsRepository.createForTesting(mockContext, testHistoryFile, testScope)
+        val count = 40
+        val jobs = (1..count).map { index ->
+            testScope.launch {
+                recordTestSong(
+                    repo,
+                    id = "race_$index",
+                    durationMs = 5_000L,
+                    timestamp = 3_000_000L + index * 1_000L
+                )
+                repo.flushPendingWrites()
+            }
+        }
+        jobs.joinAll()
+        repo.flushPendingWrites()
+
+        val reloaded = PlaybackStatsRepository.createForTesting(mockContext, testHistoryFile, testScope)
+        val expected = (1..count).map { "race_$it" }.toSet()
+        assertEquals(expected, reloaded.getRecentlyPlayedSongIds(limit = 1000).toSet())
+        assertFalse(
+            "Atomic write temp file should not be left behind",
+            File(testHistoryFile.parentFile, "${testHistoryFile.name}.tmp").exists()
+        )
     }
 
     @Test

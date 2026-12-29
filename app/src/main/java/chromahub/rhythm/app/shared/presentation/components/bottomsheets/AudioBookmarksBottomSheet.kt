@@ -169,7 +169,7 @@ fun AudioBookmarksBottomSheet(
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     if (noteState.text.isEmpty()) {
                                         Text(
-                                            text = "Bookmark note at ${formatDuration(currentPositionMs)} (optional)",
+                                            text = stringResource(R.string.audio_bookmarks_note, formatDuration(currentPositionMs)),
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                             maxLines = 1,
@@ -204,7 +204,7 @@ fun AudioBookmarksBottomSheet(
                         },
                         type = RhythmButtonType.Tonal,
                         size = RhythmButtonSize.Large,
-                        text = "Close",
+                        text = stringResource(R.string.ui_close),
                         isFirst = true,
                         isLast = false
                     )
@@ -212,7 +212,7 @@ fun AudioBookmarksBottomSheet(
                         onClick = saveBookmark,
                         type = RhythmButtonType.Filled,
                         size = RhythmButtonSize.Large,
-                        text = "Save ${formatDuration(currentPositionMs)}",
+                        text = stringResource(R.string.audio_bookmarks_save, formatDuration(currentPositionMs)),
                         icon = MaterialSymbolIcon("bookmark_add", filled = true),
                         isFirst = false,
                         isLast = true
@@ -227,7 +227,7 @@ fun AudioBookmarksBottomSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "No bookmarks saved for this track yet. Tap Save to mark a timestamp.",
+                        text = stringResource(R.string.audio_bookmarks_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(18.dp)

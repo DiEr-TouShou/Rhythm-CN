@@ -98,6 +98,7 @@ import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveStat
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -173,6 +174,7 @@ private fun getInitialFolderUri(filePath: String?): Uri? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsEditorBottomSheet(
+    repository: chromahub.rhythm.app.features.local.data.repository.MusicRepository,
     lyricsData: LyricsData?,
     songTitle: String,
     initialTimeOffset: Int = 0,
@@ -181,6 +183,7 @@ fun LyricsEditorBottomSheet(
     onDismiss: () -> Unit,
     onSave: (String, Int, String) -> Unit,
     onRefresh: () -> Unit = {},
+    onPicked: () -> Unit,
     onEmbedInFile: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -563,7 +566,7 @@ fun LyricsEditorBottomSheet(
                     } else {
                         Toast.makeText(
                             context,
-                            result.errorMessage ?: "Error loading lyrics file",
+                            result.errorMessage ?: context.getString(R.string.editor_load_failed),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -597,21 +600,21 @@ fun LyricsEditorBottomSheet(
         }
     }
 
-    val detectedFormatLabel = remember(selectedFormat, editedLineByLine, editedSource, editedWordByWord) {
+    val detectedFormatLabel = remember(selectedFormat, editedLineByLine, editedSource, androidx.compose.ui.platform.LocalConfiguration.current) {
         when (selectedFormat) {
-            LyricFormat.WORD_BY_WORD -> "Word-by-Word JSON (.json)"
+            LyricFormat.WORD_BY_WORD -> context.getString(R.string.editor_word_format)
             LyricFormat.LINE_BY_LINE -> {
                 if (chromahub.rhythm.app.util.LyricsParser.hasWordTimestamps(editedLineByLine)) {
-                    "Enhanced LRC (.elrc)"
+                    context.getString(R.string.editor_enhanced_format)
                 } else {
-                    "Standard LRC (.lrc)"
+                    context.getString(R.string.editor_standard_format)
                 }
             }
             LyricFormat.SOURCE -> {
                 if (editedSource.trim().startsWith("<")) {
                     "TTML XML (.ttml)"
                 } else {
-                    "Raw Source"
+                    context.getString(R.string.editor_raw_format)
                 }
             }
         }
@@ -660,6 +663,18 @@ fun LyricsEditorBottomSheet(
                 .fillMaxWidth()
                 .padding(bottom = 24.dp)
         ) {
+            if (song != null) key(song.id) {
+                var search by remember { mutableStateOf(false) }
+                if (search) LyricSearchDialog(song, repository, close = { search = false }, applied = {
+                    search = false
+                    onPicked()
+                    onDismiss()
+                })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    TextButton(onClick = { search = true }) { Text(stringResource(R.string.lyric_query)) }
+                    DesktopLyricControl(compact = true)
+                }
+            }
             LyricsEditorHeader(
                 songTitle = songTitle,
                 hasLyrics = editedLyrics.isNotBlank(),
@@ -688,8 +703,8 @@ fun LyricsEditorBottomSheet(
                     RhythmToggleButtonGroup(
                         options = listOf(
                             RhythmToggleOption(text = stringResource(R.string.settings_default)),
-                            RhythmToggleOption(text = "Online"),
-                            RhythmToggleOption(text = "Embedded"),
+                            RhythmToggleOption(text = stringResource(R.string.lyrics_source_online_label)),
+                            RhythmToggleOption(text = stringResource(R.string.lyrics_source_embedded_label)),
                             RhythmToggleOption(text = "LRC")
                         ),
                         selectedIndices = setOf(
@@ -1076,9 +1091,9 @@ fun LyricsEditorBottomSheet(
                     placeholder = {
                         Text(
                             text = when (selectedFormat) {
-                                LyricFormat.WORD_BY_WORD -> "Enter word-by-word lyrics JSON…"
-                                LyricFormat.LINE_BY_LINE -> "Enter timestamped LRC or Enhanced LRC ([00:12.34]<00:12.34>word)…"
-                                LyricFormat.SOURCE -> "Enter raw TTML XML, LRC, or plain text…"
+                                LyricFormat.WORD_BY_WORD -> context.getString(R.string.editor_word_hint)
+                                LyricFormat.LINE_BY_LINE -> context.getString(R.string.editor_line_hint)
+                                LyricFormat.SOURCE -> context.getString(R.string.editor_raw_hint)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -1324,7 +1339,7 @@ private fun LyricsEditorHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = context.getString(R.string.lyrics_editor_title),
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             )

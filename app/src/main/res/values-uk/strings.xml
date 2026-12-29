@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">Головна</string>
     <string name="library">Бібліотека</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">Елементи керування відтворенням медіа</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">Rhythm Музика – керуйте відтворенням за допомогою 9 адаптивних макетів, Material 3 дизайну та оновлення стану в реальному часі</string>
-    <string name="widget_name_glance">Rhythm Музика</string>
+    <string name="widget_name_glance">Rhythm CN Музика</string>
     <string name="unknown_artist">Невідомий художник</string>
     <string name="play_pause">Відтворення/пауза</string>
     <!-- Widget Settings -->
@@ -319,7 +319,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">Вимкнено</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">Налаштування</string>
     <string name="home_no_featured_albums">Немає рекомендованих альбомів</string>
     <string name="home_no_featured_albums_desc">Додайте кілька альбомів у свою бібліотеку, щоб переглянути рекомендований вміст</string>
@@ -423,7 +423,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">Відхилити</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">Головна</string>
     <string name="common_library">Бібліотека</string>
     <!-- Splash/Loading -->
@@ -902,7 +902,7 @@
     <string name="cd_no_song_playing">Пісня не відтворюється</string>
     <string name="cd_search">Пошук</string>
     <string name="cd_view_all">Переглянути все</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">Видалити зі списку відтворення</string>
     <string name="cd_change_language">Змінити мову</string>
     <string name="cd_open_settings">Відкрити</string>

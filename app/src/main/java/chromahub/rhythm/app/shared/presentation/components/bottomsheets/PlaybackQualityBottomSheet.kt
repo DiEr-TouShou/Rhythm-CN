@@ -52,7 +52,8 @@ fun PlaybackQualityBottomSheet(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
 ) {
-    val quality = remember(playbackQuality, song) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val quality = remember(playbackQuality, song, context) {
         playbackQuality ?: run {
             val detected = AudioQualityDetector.detectQuality(
                 codec = song.codec?.ifBlank { "Audio" } ?: "Audio",
@@ -73,7 +74,7 @@ fun PlaybackQualityBottomSheet(
                 decodedChannels = song.channels ?: 2,
                 decodedMimeType = "audio/raw",
                 decodedBitrateKbps = (song.bitrate ?: 0) / 1000,
-                outputDeviceName = "Audio Output",
+                outputDeviceName = context.getString(R.string.quality_audio_output),
                 outputDeviceType = "Speaker / Headset",
                 qualityType = detected.qualityType,
                 qualityLabel = detected.qualityLabel,
@@ -84,10 +85,10 @@ fun PlaybackQualityBottomSheet(
                 isDTS = detected.isDTS,
                 qualityCategory = detected.category,
                 outputQualityStatus = when {
-                    detected.qualityType == AudioQualityDetector.QualityType.DOLBY_ATMOS -> "Spatial Audio • Full object rendering reproduced"
-                    detected.isDolby || detected.isDTS || detected.qualityType == AudioQualityDetector.QualityType.MPEG_H_3D -> "Multichannel surround sound • Full quality reproduced"
-                    detected.isLossless -> "Full quality output • Matched device capability"
-                    else -> "Full source quality reproduced"
+                    detected.qualityType == AudioQualityDetector.QualityType.DOLBY_ATMOS -> context.getString(R.string.quality_spatial)
+                    detected.isDolby || detected.isDTS || detected.qualityType == AudioQualityDetector.QualityType.MPEG_H_3D -> context.getString(R.string.quality_multi)
+                    detected.isLossless -> context.getString(R.string.quality_matched)
+                    else -> context.getString(R.string.quality_full)
                 },
                 iconResId = icon
             )
@@ -116,13 +117,13 @@ fun PlaybackQualityBottomSheet(
             ) {
                 Icon(
                     painter = painterResource(id = quality.iconResId),
-                    contentDescription = quality.qualityLabel,
+                    contentDescription = context.qualityLabelText(quality.qualityLabel),
                     modifier = Modifier.size(64.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
 
                 Text(
-                    text = quality.qualityLabel.ifBlank { stringResource(R.string.playback_quality_dialog_title) },
+                    text = context.qualityLabelText(quality.qualityLabel).ifBlank { stringResource(R.string.playback_quality_dialog_title) },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -143,7 +144,7 @@ fun PlaybackQualityBottomSheet(
             val decodedStreamItems = buildList {
                 add(
                     QualityMetadataItem(
-                        label = "Format / Codec",
+                        label = stringResource(R.string.playback_quality_format_codec),
                         value = quality.sourceCodec,
                         icon = MaterialSymbolIcon("music_note", filled = true)
                     )
@@ -158,21 +159,26 @@ fun PlaybackQualityBottomSheet(
                 add(
                     QualityMetadataItem(
                         label = stringResource(R.string.playback_quality_bit_depth),
-                        value = PlaybackQualityInfo.formatBitDepth(quality.decodedBitDepth),
+                        value = context.bitDepthText(quality.decodedBitDepth),
                         icon = MaterialSymbolIcon("layers", filled = true)
                     )
                 )
                 add(
                     QualityMetadataItem(
                         label = stringResource(R.string.playback_quality_bitrate),
-                        value = PlaybackQualityInfo.formatBitrate(quality.decodedBitrateKbps),
+                        value = if (quality.decodedBitrateKbps > 0) PlaybackQualityInfo.formatBitrate(quality.decodedBitrateKbps) else context.getString(R.string.quality_variable),
                         icon = MaterialSymbolIcon("speed", filled = true)
                     )
                 )
                 add(
                     QualityMetadataItem(
                         label = stringResource(R.string.playback_quality_channels),
-                        value = PlaybackQualityInfo.formatChannels(quality.decodedChannels),
+                        value = when (val channels = quality.decodedChannels) {
+                            1 -> context.getString(R.string.library_category_mono) + " (1.0)"
+                            2 -> context.getString(R.string.library_category_stereo) + " (2.0)"
+                            6, 8 -> context.getString(R.string.quality_surround_value, if (channels == 6) "5.1" else "7.1")
+                            else -> if (channels > 0) context.getString(R.string.quality_channels_number, channels) else context.getString(R.string.common_unknown)
+                        },
                         icon = MaterialSymbolIcon("surround_sound", filled = true)
                     )
                 )
@@ -220,18 +226,18 @@ fun PlaybackQualityBottomSheet(
                 if (quality.isBluetooth) {
                     add(
                         QualityMetadataItem(
-                            label = "Bluetooth Codec",
+                            label = stringResource(R.string.playback_quality_bluetooth_codec),
                             value = quality.bluetoothCodec ?: "A2DP",
                             icon = RhythmIcons.BluetoothFilled
                         )
                     )
                     val rateText = quality.bluetoothSampleRateHz?.takeIf { it > 0 }?.let {
                         PlaybackQualityInfo.formatSampleRate(it) +
-                            (quality.bluetoothBitDepth?.let { d -> " • ${PlaybackQualityInfo.formatBitDepth(d)}" } ?: "")
-                    } ?: (quality.bluetoothBitrate ?: "Standard Rate")
+                            (quality.bluetoothBitDepth?.let { d -> " • ${context.bitDepthText(d)}" } ?: "")
+                    } ?: (quality.bluetoothBitrate ?: context.getString(R.string.quality_standard_rate))
                     add(
                         QualityMetadataItem(
-                            label = "Transmission Rate",
+                            label = stringResource(R.string.playback_quality_transmission_rate),
                             value = rateText,
                             icon = MaterialSymbolIcon("speed", filled = true)
                         )
@@ -239,10 +245,10 @@ fun PlaybackQualityBottomSheet(
                 }
 
                 val transmissionValue = when {
-                    quality.isBitPerfect -> "Bit-Perfect USB 1:1 Direct Output"
-                    quality.isResampled -> quality.resamplingDescription ?: "Resampled by Audio HAL"
-                    quality.isBluetooth -> "Bluetooth Transmission (${quality.bluetoothCodec ?: "A2DP"})"
-                    else -> "Direct HAL Output Pipeline"
+                    quality.isBitPerfect -> context.getString(R.string.quality_usb_direct)
+                    quality.isResampled -> quality.resamplingDescription ?: context.getString(R.string.quality_hal_resampled)
+                    quality.isBluetooth -> context.getString(R.string.quality_bt_transmission, quality.bluetoothCodec ?: "A2DP")
+                    else -> context.getString(R.string.quality_hal_direct)
                 }
                 val isWarning = quality.isResampled || (quality.isBluetooth && quality.bluetoothCodec in listOf("SBC", "AAC"))
                 add(
@@ -289,7 +295,7 @@ fun PlaybackQualityBottomSheet(
                     type = RhythmButtonType.Tonal,
                     icon = MaterialSymbolIcon("route", filled = true),
                     iconSize = 18.dp,
-                    text = "Signal Path",
+                    text = stringResource(R.string.signal_path_title),
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                 )
@@ -620,3 +626,16 @@ private fun connectedGridItemShape(row: Int, col: Int, totalRows: Int): RoundedC
         }
     }
 }
+
+internal fun android.content.Context.qualityLabelText(label: String): String = when (label) {
+    "Studio Master" -> getString(R.string.audioquality_studio_master)
+    "Hi-Res Lossless" -> getString(R.string.audioquality_hi_res_lossless)
+    "Lossless" -> getString(R.string.audioquality_lossless)
+    "Lossy" -> getString(R.string.library_lossy)
+    "CD Quality" -> getString(R.string.library_cd_quality)
+    else -> label
+}
+
+private fun android.content.Context.bitDepthText(bits: Int): String =
+    if (bits > 0) getString(R.string.quality_bit_depth_value, bits)
+    else getString(R.string.quality_bit_depth_estimate)

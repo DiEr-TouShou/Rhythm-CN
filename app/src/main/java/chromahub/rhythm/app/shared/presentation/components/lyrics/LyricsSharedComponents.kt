@@ -201,3 +201,13 @@ internal fun LyricsInstrumentalPlaceholder(
         }
     }
 }
+
+@Composable
+internal fun lyricsAttribution(source: String): String {
+    val label = when (source) {
+        "Local File" -> stringResource(R.string.lyrics_local_source_name)
+        "Embedded" -> stringResource(R.string.lyrics_source_embedded_label)
+        else -> source
+    }
+    return stringResource(R.string.lyrics_source_attribution, label)
+}

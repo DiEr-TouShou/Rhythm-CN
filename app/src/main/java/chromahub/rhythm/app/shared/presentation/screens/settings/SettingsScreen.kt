@@ -427,8 +427,8 @@ fun SettingsScreen(
             // 8. Updates & Info
             SettingGroup(
                 title = context.getString(R.string.settings_section_updates_info),
-                items = listOf(
-                    SettingItem(
+                items = listOfNotNull(
+                    if (BuildConfig.CN_UPDATES_AVAILABLE) SettingItem(
                         RhythmIcons.Update,
                         context.getString(R.string.settings_updates_title),
                         context.getString(R.string.settings_updates_desc),
@@ -446,7 +446,7 @@ fun SettingsScreen(
                             }
                         },
                         onClick = { onNavigateTo(SettingsRoutes.UPDATES) }
-                    ),
+                    ) else null,
                     SettingItem(RhythmIcons.Info, context.getString(R.string.settings_about_title), context.getString(R.string.settings_about_desc), palette = SettingsPalettes.Slate, onClick = { onNavigateTo(SettingsRoutes.ABOUT) })
                 )
             ),
@@ -1389,9 +1389,9 @@ fun SettingsTipsRow(
         buildList {
             if (isLocalMode) {
                 val guardStatus = when (rhythmGuardMode) {
-                    "OFF" -> "Protection is off · $todayExposureMinutes min today at $currentVolumePercent% volume"
-                    "MANUAL" -> "Manual guard active · $todayExposureMinutes min today at $currentVolumePercent% volume"
-                    else -> "Auto guard active · $todayExposureMinutes min today at $currentVolumePercent% volume"
+                    "OFF" -> context.getString(R.string.settings_tip_guard_off, todayExposureMinutes, currentVolumePercent)
+                    "MANUAL" -> context.getString(R.string.settings_tip_guard_manual, todayExposureMinutes, currentVolumePercent)
+                    else -> context.getString(R.string.settings_tip_guard_auto, todayExposureMinutes, currentVolumePercent)
                 }
                 val safeLimit = if (limitMinutes > 0) limitMinutes else 90
                 val progress = (todayExposureMinutes.toFloat() / safeLimit.toFloat()).coerceIn(0.05f, 1f)
@@ -1410,9 +1410,9 @@ fun SettingsTipsRow(
 
             if (isLocalMode && !autoBackupEnabled) {
                 val backupText = if (lastBackupTimestamp <= 0L) {
-                    "No backup saved yet — enable auto backup to protect playlists and settings"
+                    context.getString(R.string.settings_tip_no_backup)
                 } else {
-                    "Auto backup is off — enable scheduled backups to keep changes safe"
+                    context.getString(R.string.settings_tip_backup_off)
                 }
                 add(
                     SettingsTipData(
@@ -1426,15 +1426,15 @@ fun SettingsTipsRow(
 
             if (isLocalMode && (!equalizerEnabled || !crossfade || !replayGain)) {
                 val offFeatures = buildList {
-                    if (!equalizerEnabled) add("Equalizer")
-                    if (!crossfade) add("Crossfade")
+                    if (!equalizerEnabled) add(context.getString(R.string.equalizer))
+                    if (!crossfade) add(context.getString(R.string.settings_crossfade))
                     if (!replayGain) add("ReplayGain")
                 }
                 add(
                     SettingsTipData(
                         icon = RhythmIcons.Equalizer,
                         title = context.getString(R.string.settingsscreen_audio_equalizer),
-                        text = "${offFeatures.joinToString(", ")} ${if (offFeatures.size == 1) "is" else "are"} off — tune playback sound",
+                        text = context.getString(R.string.settings_tip_effects, offFeatures.joinToString(", ")),
                         route = if (!equalizerEnabled) SettingsRoutes.EQUALIZER else SettingsRoutes.PLAYBACK
                     )
                 )
@@ -1451,7 +1451,7 @@ fun SettingsTipsRow(
                     SettingsTipData(
                         icon = MaterialSymbolIcon("gesture"),
                         title = context.getString(R.string.settings_gestures),
-                        text = "$enabledGestures of 4 player gestures enabled — configure swipe and tap controls",
+                        text = context.getString(R.string.settings_tip_gestures, enabledGestures),
                         route = SettingsRoutes.GESTURES
                     )
                 )
@@ -1460,17 +1460,16 @@ fun SettingsTipsRow(
             val playerSummary = if (playerThemeId != "MATERIAL") {
                 val styleLabel = if (playerAmbientBackdropEnabled) {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && agslFluidBackdropEnabled) {
-                        "Reactive ambient"
+                        context.getString(R.string.settings_tip_reactive)
                     } else {
-                        "Blur ambient"
+                        context.getString(R.string.settings_tip_blur)
                     }
                 } else {
-                    "Accent color"
+                    context.getString(R.string.settings_tip_accent)
                 }
-                "Expressive player active with $styleLabel backdrop"
+                context.getString(R.string.settings_tip_expressive, styleLabel)
             } else {
-                val posLabel = if (materialMoveControlsUp) "top" else "bottom"
-                "Rhythm player active with bar controls at $posLabel"
+                context.getString(if (materialMoveControlsUp) R.string.settings_tip_top else R.string.settings_tip_bottom)
             }
             add(
                 SettingsTipData(
@@ -1486,7 +1485,7 @@ fun SettingsTipsRow(
                     SettingsTipData(
                         icon = RhythmIcons.Folder,
                         title = context.getString(R.string.settings_media_scan),
-                        text = "Manual library scan active — pull to refresh or use Scan Now",
+                        text = context.getString(R.string.settings_tip_manual_scan),
                         route = SettingsRoutes.MEDIA_SCAN
                     )
                 )
@@ -1497,7 +1496,7 @@ fun SettingsTipsRow(
                     SettingsTipData(
                         icon = RhythmIcons.Update,
                         title = context.getString(R.string.cd_app_updates),
-                        text = "Automatic update checks are paused",
+                        text = context.getString(R.string.settings_tip_updates_paused),
                         route = SettingsRoutes.UPDATES
                     )
                 )
@@ -1508,7 +1507,7 @@ fun SettingsTipsRow(
                     SettingsTipData(
                         icon = RhythmIcons.AccessTime,
                         title = context.getString(R.string.settings_sleep_timer_search),
-                        text = "Late listening — set a timer to fade out playback automatically",
+                        text = context.getString(R.string.settings_tip_late_timer),
                         route = SettingsRoutes.SLEEP_TIMER
                     )
                 )

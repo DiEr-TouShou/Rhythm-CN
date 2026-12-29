@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">বাড়ি</string>
     <string name="library">লাইব্রেরি</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">মিডিয়া প্লেব্যাক নিয়ন্ত্রণ</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">Rhythm সঙ্গীত - 9টি প্রতিক্রিয়াশীল লেআউট, Material 3 ডিজাইন এবং রিয়েল-টাইম স্টেট আপডেট সহ প্লেব্যাক নিয়ন্ত্রণ করুন</string>
-    <string name="widget_name_glance">Rhythm সঙ্গীত</string>
+    <string name="widget_name_glance">Rhythm CN সঙ্গীত</string>
     <string name="unknown_artist">অজানা শিল্পী</string>
     <string name="play_pause">প্লে/পজ করুন</string>
     <!-- Widget Settings -->
@@ -301,7 +301,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">অক্ষম</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">সেটিংস</string>
     <string name="home_no_featured_albums">কোনো বৈশিষ্ট্যযুক্ত অ্যালবাম নেই</string>
     <string name="home_no_featured_albums_desc">বৈশিষ্ট্যযুক্ত বিষয়বস্তু দেখতে আপনার লাইব্রেরিতে কিছু অ্যালবাম যোগ করুন</string>
@@ -401,7 +401,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">খারিজ</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">বাড়ি</string>
     <string name="common_library">লাইব্রেরি</string>
     <!-- Splash/Loading -->
@@ -880,7 +880,7 @@
     <string name="cd_no_song_playing">কোন গান বাজানো</string>
     <string name="cd_search">অনুসন্ধান করুন</string>
     <string name="cd_view_all">সব দেখুন</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">প্লেলিস্ট থেকে সরান</string>
     <string name="cd_change_language">ভাষা পরিবর্তন করুন</string>
     <string name="cd_open_settings">খোলা</string>

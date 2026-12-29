@@ -197,7 +197,7 @@ fun DuplicateTracksSheet(
                                                         )
                                                         if (isBest) {
                                                             Text(
-                                                                text = "KEEP BEST",
+                                                                text = stringResource(R.string.duplicates_keep_best),
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                                             )
@@ -271,7 +271,7 @@ fun DuplicateTracksSheet(
                         },
                         type = RhythmButtonType.Tonal,
                         size = RhythmButtonSize.Large,
-                        text = "Close",
+                        text = stringResource(R.string.ui_close),
                         isFirst = true,
                         isLast = true
                     )

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rhythm</string>
+    <string name="app_name">Rhythm CN</string>
     <!-- Common Labels -->
     <string name="home">Página inicial</string>
     <string name="library">Biblioteca</string>
@@ -10,7 +10,7 @@
     <string name="media3_notification_channel_description">Controles de reprodução de mídia</string>
     <!-- Widget strings -->
     <string name="widget_description_glance">Rhythm Música - controle a reprodução com 9 layouts responsivos, design Material 3 e atualizações de estado em tempo real</string>
-    <string name="widget_name_glance">Rhythm Música</string>
+    <string name="widget_name_glance">Rhythm CN Música</string>
     <string name="unknown_artist">Artista desconhecido</string>
     <string name="play_pause">Reproduzir/Pausar</string>
     <!-- Widget Settings -->
@@ -310,7 +310,7 @@
     <!-- Status Labels -->
     <string name="status_disabled">Desativado</string>
     <!-- HomeScreen -->
-    <string name="home_title">Rhythm</string>
+    <string name="home_title">Rhythm CN</string>
     <string name="home_settings_cd">Configurações</string>
     <string name="home_no_featured_albums">Nenhum álbum em destaque</string>
     <string name="home_no_featured_albums_desc">Adicione alguns álbuns à sua biblioteca para ver o conteúdo em destaque</string>
@@ -412,7 +412,7 @@
     <!-- Common UI -->
     <string name="ui_dismiss">Dispensar</string>
     <!-- Common Terms -->
-    <string name="common_rhythm">Rhythm</string>
+    <string name="common_rhythm">Rhythm CN</string>
     <string name="common_home">Casa</string>
     <string name="common_library">Biblioteca</string>
     <!-- Splash/Loading -->
@@ -891,7 +891,7 @@
     <string name="cd_no_song_playing">Nenhuma música tocando</string>
     <string name="cd_search">Pesquisa</string>
     <string name="cd_view_all">Ver tudo</string>
-    <string name="cd_rhythm_splash">Rhythm</string>
+    <string name="cd_rhythm_splash">Rhythm CN</string>
     <string name="cd_remove_from_playlist">Remover da lista de reprodução</string>
     <string name="cd_change_language">Alterar idioma</string>
     <string name="cd_open_settings">Abrir</string>

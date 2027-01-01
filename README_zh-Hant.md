@@ -27,9 +27,9 @@
 
 ## 目前版本
 
-最新預發行版為 **5.7.521.1434-CN-RC2.2**（版本碼 575211444），安裝檔見 [RC2.2 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC2.2)。
+最新預發行版為 **5.7.521.1434-CN-RC2.3**（版本碼 575211445），安裝檔見 [RC2.3 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC2.3)。
 
-本版改善自動切歌時的交叉淡化計時。若上一首剩餘不足 500 毫秒，或下一首尚未準備好，播放器會沿用原佇列自然接續。
+本版新增實驗性的 Lyricon 歌詞中繼：使用者閱讀須知並等待 10 秒後主動開啟，即可向本機相容 Lyricon 的服務傳送播放資訊與同步歌詞。背螢幕歌詞卡片等顯示效果需要另行安裝相應服務與卡片；Rhythm CN 不包含這些元件，也不保證第三方模組的相容性。
 
 ## 功能與修改
 
@@ -37,6 +37,7 @@
 - 簡體／繁體中文介面與在地化；應用程式識別碼為 `io.diertoushou.rhythm`。
 - 酷狗歌詞搜尋：優先取得 KRC 逐字歌詞，支援逐句 LRC 備援；保留 Better Lyrics、Lyrically、LRCLib、酷狗等來源和手動查詢。
 - 桌面歌詞與狀態列歌詞：支援長句隨播放進度橫向捲動，保留字型、顏色、描邊、陰影、位置和同步調整。
+- 實驗性背螢幕歌詞中繼：透過 Lyricon Provider 向相容服務提供同步歌詞；預設關閉，開啟前需確認分享資訊須知。
 - 播放歷史儲存採用序列化寫入與原子刷盤，修復並行寫入、清除和強制刷盤之間的競態。
 - 其他在地化、播放控制和穩定性修改，詳見 [提交歷史](https://github.com/DiEr-TouShou/Rhythm-CN/commits/main)。
 

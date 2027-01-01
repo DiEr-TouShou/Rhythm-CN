@@ -27,9 +27,9 @@
 
 ## 当前版本
 
-最新预发行版为 **5.7.521.1434-CN-RC2.2**（版本码 575211444），安装包见 [RC2.2 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC2.2)。
+最新预发行版为 **5.7.521.1434-CN-RC2.3**（版本码 575211445），安装包见 [RC2.3 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC2.3)。
 
-本版改进自动切歌时的交叉淡化计时。若上一首剩余不足 500 毫秒，或下一首尚未准备好，播放器会沿用原队列自然接续。
+本版新增实验性的 Lyricon 歌词中继：用户阅读须知并等待 10 秒后主动开启，即可向本机兼容 Lyricon 的服务发送播放信息与同步歌词。背屏歌词卡片等显示效果需要另行安装相应服务与卡片；Rhythm CN 不包含这些组件，也不保证第三方模块的兼容性。
 
 ## 功能与改动
 
@@ -37,6 +37,7 @@
 - 简体 / 繁体中文界面与本地化；应用标识为 `io.diertoushou.rhythm`。
 - 酷狗歌词搜索：优先获取 KRC 逐字歌词，支持逐句 LRC 回退；保留 Better Lyrics、Lyrically、LRCLib、酷狗等来源和手动查询。
 - 桌面歌词与状态栏歌词：支持长句随播放进度横向滚动，保留字体、颜色、描边、阴影、位置和同步调整。
+- 实验性背屏歌词中继：通过 Lyricon Provider 向兼容服务提供同步歌词；默认关闭，开启前需确认共享信息须知。
 - 播放历史持久化采用串行写盘和原子刷盘，修复并发写入、清空和强制刷盘之间的竞态。
 - 其他本地化、播放控制和稳定性修改，详见 [提交历史](https://github.com/DiEr-TouShou/Rhythm-CN/commits/main)。
 

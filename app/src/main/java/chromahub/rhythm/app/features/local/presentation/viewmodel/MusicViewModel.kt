@@ -180,6 +180,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         private const val PREF_SHOW_LYRICS = "show_lyrics"
         private const val PREF_ONLINE_ONLY_LYRICS = "online_only_lyrics"
         private const val PREF_SONG_PLAY_COUNTS = "song_play_counts"
+        private const val PREF_CUE_IMAGE_DEDUPE_MIGRATION = "cue_image_dedupe_migration_v1"
         
         // Player control constants
         private const val REWIND_THRESHOLD_MS = 3000L // 3 seconds
@@ -2098,15 +2099,25 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     false
                 }
-                if (chromahub.rhythm.app.core.domain.library.LibraryScanPolicy.shouldRunAutoStartupScan(
+                val needsCueImageDedupeMigration =
+                    !appSettings.prefs.getBoolean(PREF_CUE_IMAGE_DEDUPE_MIGRATION, false)
+                if (needsCueImageDedupeMigration || chromahub.rhythm.app.core.domain.library.LibraryScanPolicy.shouldRunAutoStartupScan(
                         manualScanOnly = manualScanOnly,
                         cachedSongCount = cachedCount,
                         lastScanTimestampMs = lastScan,
                         isStale = isStale
                     )
                 ) {
-                    Log.d(TAG, "Library is empty or stale on startup (count=$cachedCount), triggering background refresh")
-                    performMediaStoreRefresh()
+                    Log.d(
+                        TAG,
+                        "Library startup refresh (count=$cachedCount, cueDedupeMigration=$needsCueImageDedupeMigration)"
+                    )
+                    val refreshSucceeded = performMediaStoreRefresh()
+                    if (needsCueImageDedupeMigration && refreshSucceeded) {
+                        appSettings.prefs.edit()
+                            .putBoolean(PREF_CUE_IMAGE_DEDUPE_MIGRATION, true)
+                            .apply()
+                    }
                 } else if (manualScanOnly) {
                     Log.d(TAG, "Manual library scan mode active; skipped automatic startup scan (count=$cachedCount)")
                 }
@@ -2409,7 +2420,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      * Unlike incremental scan, this detects removed, re-added, and new songs properly.
      * Runs on IO dispatcher to avoid blocking the main thread.
      */
-    private suspend fun performMediaStoreRefresh() {
+    private suspend fun performMediaStoreRefresh(): Boolean {
         Log.d(TAG, "Performing full MediaStore refresh...")
         try {
             val currentCount = _songs.value.size
@@ -2479,8 +2490,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 appSettings.setEmbeddedArtworkExtractionCompleted(false)
             }
             Log.d(TAG, "MediaStore refresh complete: $currentCount -> ${mergedSongs.size} songs")
+            return true
         } catch (e: Exception) {
             Log.e(TAG, "Error during MediaStore refresh", e)
+            return false
         }
     }
 

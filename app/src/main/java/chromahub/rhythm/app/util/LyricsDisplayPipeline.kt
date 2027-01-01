@@ -220,10 +220,10 @@ object LyricsDisplayPipeline {
         if (showRomanization) return true
         if (rules.japaneseReadingMode == JapaneseReadingMode.OFF) return false
         if (!JapaneseReading.isJapaneseText(text)) return false
-        // Kana-only lines are converted without the tokenizer. Kanji lines only count as having a
-        // generated reading once the background tokenizer has been initialized; checking that here
-        // is non-blocking, so composition never triggers Kuromoji dictionary loading on the UI thread.
-        return !JapaneseReading.containsKanji(text) || JapaneseReading.isTokenizerInitialized()
+        // isJapaneseText() already excludes pure Chinese/English lines. Once the reading exists,
+        // it must not be hidden just because the line also contains kanji or because tokenizer
+        // initialization happened asynchronously after the first composition.
+        return true
     }
 
     /**

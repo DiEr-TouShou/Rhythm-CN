@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - 
 
+## [5.7.521.1434-CN-RC3.2] - 2027-01-01
+
+### Fixed
+- **Japanese lyrics readings in release builds**: R8 kept the Kuromoji dictionary resources but stripped the reflectively loaded tokenizer classes, so kanji-containing Japanese lines lost their hiragana/romaji readings. The tokenizer is now preserved in release builds, and generated readings no longer depend on the tokenizer's asynchronous initialization state at composition time.
+
+## [5.7.521.1434-CN-RC3.1] - 2027-01-01
+
+### Fixed
+- **Media library refresh after upgrade**: added a one-time full library refresh on the first launch after upgrading, so stale CUE image-container rows are cleaned up even when automatic scanning is disabled.
+
 ## [5.7.521.1434-CN-RC3] - 2027-01-01
 
 ### Added

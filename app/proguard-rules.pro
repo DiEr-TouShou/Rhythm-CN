@@ -66,6 +66,12 @@
 -keep class org.jaudiotagger.** { *; }
 -dontwarn org.jaudiotagger.**
 
+# Kuromoji is loaded only through reflection for offline Japanese lyrics readings.
+# Without keeping it, R8 strips the tokenizer classes/methods in release builds and every
+# kanji-containing Japanese line silently loses its generated reading.
+-keep class com.atilika.kuromoji.** { *; }
+-dontwarn com.atilika.kuromoji.**
+
 # Netty/Ktor (Netty has complex runtime lookups)
 -keep class io.netty.** { *; }
 -dontwarn io.netty.**

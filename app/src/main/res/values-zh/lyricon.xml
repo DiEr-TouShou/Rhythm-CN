@@ -1,0 +1,7 @@
+<resources>
+    <string name="relay_title">Lyricon 背屏歌词</string>
+    <string name="relay_summary">向 REAREye 等兼容 Lyricon 的服务发送同步歌词。</string>
+    <string name="relay_notice">须知与免责声明</string>
+    <string name="relay_disclaimer">开启后，曲目 ID、歌名、歌手、时长、播放进度和同步歌词将共享给本机 Lyricon 服务及其订阅方。锁屏时背屏也可能显示这些内容。请仅在信任相关模块时启用。系统更新可能导致歌词失效或运行不稳定。Rhythm CN 无法保证第三方模块的兼容性。你可以随时在此关闭共享。</string>
+    <string name="relay_agree">同意并启用</string>
+</resources>

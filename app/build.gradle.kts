@@ -44,11 +44,11 @@ android {
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 575211444
-        versionName = overrideVersionName ?: "5.7.521.1434-CN-RC2.2"
+        versionCode = overrideVersionCode ?: 575211445
+        versionName = overrideVersionName ?: "5.7.521.1434-CN-RC2.3"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
-        buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-12-29"}\"")
+        buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2027-01-01"}\"")
 
         val isNightly = project.findProperty("nightly")?.toString() == "true"
         buildConfigField("boolean", "IS_NIGHTLY", isNightly.toString())
@@ -240,6 +240,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation("io.github.proify.lyricon:provider:0.1.70")
     constraints {
         implementation(libs.guava) {
             because("Avoid terminally deprecated sun.misc.Unsafe::objectFieldOffset warnings from Guava 33.3.1-android on modern JDKs")

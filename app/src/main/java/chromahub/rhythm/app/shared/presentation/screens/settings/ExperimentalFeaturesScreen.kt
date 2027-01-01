@@ -224,6 +224,39 @@ fun LabsSettingsScreen(
     val musicHapticsIntensity by playbackPrefs.musicHapticsIntensity.collectAsState()
     val autoMixBpmSync by playbackPrefs.autoMixBpmSyncEnabled.collectAsState()
     val unifiedLibraryEnabled by appSettings.unifiedLibraryEnabled.collectAsState()
+    val relayPrefs = remember(context) { context.getSharedPreferences("desktop_lyrics", android.content.Context.MODE_PRIVATE) }
+    var relayEnabled by remember { mutableStateOf(relayPrefs.getBoolean("lyricon", false)) }
+    var showRelayNotice by remember { mutableStateOf(false) }
+    fun saveRelay(enabled: Boolean) {
+        relayPrefs.edit().putBoolean("lyricon", enabled).apply()
+        relayEnabled = enabled
+        showRelayNotice = false
+    }
+    if (showRelayNotice) {
+        var seconds by remember { mutableIntStateOf(10) }
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        val state by lifecycle.currentStateFlow.collectAsState()
+        LaunchedEffect(state) {
+            seconds = 10
+            if (state == androidx.lifecycle.Lifecycle.State.RESUMED) {
+                while (seconds > 0) {
+                    delay(1000)
+                    seconds--
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showRelayNotice = false },
+            title = { Text(stringResource(R.string.relay_notice)) },
+            text = { Text(stringResource(R.string.relay_disclaimer)) },
+            dismissButton = { TextButton(onClick = { showRelayNotice = false }) {
+                Text(stringResource(android.R.string.cancel))
+            } },
+            confirmButton = { TextButton(enabled = seconds == 0, onClick = { saveRelay(true) }) {
+                Text(stringResource(R.string.relay_agree) + if (seconds > 0) " ($seconds)" else "")
+            } }
+        )
+    }
     val statusBarTickerEnabled by uiPrefs.statusBarTickerEnabled.collectAsState()
     val stallMonitorEnabled by appSettings.mainThreadStallMonitorEnabled.collectAsState()
     val playlistSyncUri by appSettings.playlistSyncUri.collectAsState()
@@ -405,6 +438,13 @@ fun LabsSettingsScreen(
                 SettingGroup(
                     title = stringResource(R.string.exp_section_player_display),
                     items = listOf(
+                        SettingItem(
+                            icon = MaterialSymbolIcon("subtitles"),
+                            title = stringResource(R.string.relay_title),
+                            description = stringResource(R.string.relay_summary),
+                            toggleState = relayEnabled,
+                            onToggleChange = { if (it) showRelayNotice = true else saveRelay(false) }
+                        ),
                         SettingItem(
                             icon = MaterialSymbolIcon("subtitles"),
                             title = stringResource(R.string.exp_status_lyrics),

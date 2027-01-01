@@ -1,0 +1,7 @@
+<resources>
+    <string name="relay_title">Lyricon rear display lyrics</string>
+    <string name="relay_summary">Share timed lyrics with a compatible Lyricon service such as REAREye.</string>
+    <string name="relay_notice">Notice and disclaimer</string>
+    <string name="relay_disclaimer">Track ID, title, artist, duration, playback progress and timed lyrics are shared with the local Lyricon service and its subscribers. They may appear on the rear display while locked. Only enable this with trusted modules. System updates may interrupt lyrics or cause instability. Rhythm CN cannot guarantee third-party compatibility. You can turn sharing off here at any time.</string>
+    <string name="relay_agree">Agree and enable</string>
+</resources>

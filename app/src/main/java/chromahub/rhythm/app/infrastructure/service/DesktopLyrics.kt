@@ -40,6 +40,10 @@ internal class DesktopLyrics(
     }
 
     private val prefs = prefs(context)
+    private var relay: Job? = null
+    private fun relayOn() = prefs.getBoolean("lyricon", false)
+    private fun overlayOn() = (desktopOn() || statusOn()) && Settings.canDrawOverlays(context)
+
     private val power = context.getSystemService(android.os.PowerManager::class.java)
     private val manager = context.getSystemService(WindowManager::class.java)
     private val density get() = context.resources.displayMetrics.density
@@ -86,7 +90,7 @@ internal class DesktopLyrics(
     private fun parseSource() {
         parsing?.cancel()
         val data = source ?: return
-        if ((!desktopOn() && !statusOn()) || !Settings.canDrawOverlays(context)) return
+        if (!relayOn() && !overlayOn()) return
         parsing = scope.launch {
             lines = withContext(Dispatchers.Default) {
                 runCatching { DesktopTimeline.parse(data) }.getOrDefault(emptyList())
@@ -102,6 +106,8 @@ internal class DesktopLyrics(
     fun stop() {
         parsing?.cancel()
         prefs.unregisterOnSharedPreferenceChangeListener(this)
+        relay?.cancel()
+        relay = null
         remove()
     }
 
@@ -123,8 +129,18 @@ internal class DesktopLyrics(
 
     fun refresh() {
         remove()
-        if ((!desktopOn() && !statusOn()) || !Settings.canDrawOverlays(context)) return
+        if (!relayOn()) {
+            relay?.cancel()
+            relay = null
+            if (!overlayOn()) return
+        }
         if (lines.isEmpty() && parsing?.isActive != true) parseSource()
+        if (relayOn() && relay?.isActive != true) relay = scope.launch {
+            relayLyrics(context.applicationContext, player, { prefs.getInt("offset", 0) }) { id ->
+                if (songId == id) lines else emptyList()
+            }
+        }
+        if (!overlayOn()) return
         val locked = prefs.getBoolean("locked", false)
         val size = prefs.getInt("size", 20)
         val height = context.resources.displayMetrics.heightPixels

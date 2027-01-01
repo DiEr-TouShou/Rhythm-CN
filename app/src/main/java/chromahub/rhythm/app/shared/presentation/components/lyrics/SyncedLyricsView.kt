@@ -79,7 +79,7 @@ fun SyncedLyricsView(
 ) {
     val context = LocalContext.current
 
-    val parsedLyrics by produceState(
+    val rawParsedLyrics by produceState(
         initialValue = parsedLyricsInput ?: emptyList(),
         key1 = lyrics,
         key2 = parsedLyricsInput
@@ -90,6 +90,9 @@ fun SyncedLyricsView(
             withContext(Dispatchers.Default) { LyricsParser.parseLyrics(lyrics) }
         }
     }
+    // Display-layer filtering/masking/reading: never feeds back into source lyrics.
+    val displayRules = rememberLyricsDisplayRules()
+    val parsedLyrics = rememberDisplayLyricLines(rawParsedLyrics, lyrics, displayRules)
 
     val appSettings = remember(context) { AppSettings.getInstance(context) }
     val lyricBoldVal by appSettings.lyricBold.collectAsState()

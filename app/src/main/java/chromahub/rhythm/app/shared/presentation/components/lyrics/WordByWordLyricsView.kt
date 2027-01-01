@@ -296,9 +296,12 @@ fun WordByWordLyricsView(
         WordByWordDisplayStyle.fromKey(wordDisplayStyleRaw)
     }
 
-    val parsedLyrics = remember(wordByWordLyrics) {
+    val rawParsedLyrics = remember(wordByWordLyrics) {
         RhythmLyricsParser.parseWordByWordLyrics(wordByWordLyrics)
     }
+    // Display-layer filtering/masking/reading: never feeds back into source lyrics.
+    val displayRules = rememberLyricsDisplayRules()
+    val parsedLyrics = rememberDisplayWordLines(rawParsedLyrics, wordByWordLyrics, displayRules)
 
     val lyricsAlignment by appSettings.playerLyricsAlignment.collectAsState()
     val voiceAwareAlignment = lyricsAlignment == "AUTO"

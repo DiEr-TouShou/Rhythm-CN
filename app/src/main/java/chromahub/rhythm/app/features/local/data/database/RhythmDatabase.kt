@@ -27,6 +27,7 @@ import chromahub.rhythm.app.features.local.data.database.entity.OfflineTrackEnti
 import chromahub.rhythm.app.features.local.data.database.entity.PendingScrobbleEntity
 import chromahub.rhythm.app.features.local.data.database.entity.PlaylistEntity
 import chromahub.rhythm.app.features.local.data.database.entity.PlaylistSongEntity
+import chromahub.rhythm.app.features.local.data.database.entity.PlaylistTrackSnapshotEntity
 import chromahub.rhythm.app.features.local.data.database.entity.SongArtistEntity
 import chromahub.rhythm.app.features.local.data.database.entity.SongEngagementEntity
 import chromahub.rhythm.app.features.local.data.database.entity.SongEntity
@@ -41,6 +42,7 @@ import chromahub.rhythm.app.features.local.data.database.entity.TransitionRuleEn
         SongArtistEntity::class,
         PlaylistEntity::class,
         PlaylistSongEntity::class,
+        PlaylistTrackSnapshotEntity::class,
         AudioBookmarkEntity::class,
         TransitionRuleEntity::class,
         ListeningSpanEntity::class,
@@ -48,7 +50,7 @@ import chromahub.rhythm.app.features.local.data.database.entity.TransitionRuleEn
         OfflineTrackEntity::class,
         PendingScrobbleEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class RhythmDatabase : RoomDatabase() {
@@ -321,6 +323,68 @@ abstract class RhythmDatabase : RoomDatabase() {
             }
         }
 
+        // Migration from version 10 to 11: add playlist track snapshots so that
+        // playlist entries survive deletion / relocation of the underlying song,
+        // and backfill one snapshot per existing playlist_songs row.
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `playlist_track_snapshots` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `playlistId` TEXT NOT NULL,
+                        `songId` TEXT,
+                        `orderIndex` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `artist` TEXT NOT NULL,
+                        `album` TEXT NOT NULL,
+                        `fileName` TEXT NOT NULL,
+                        `filePath` TEXT NOT NULL,
+                        `uri` TEXT NOT NULL,
+                        `durationMs` INTEGER NOT NULL,
+                        `fileSizeBytes` INTEGER,
+                        `artworkUri` TEXT,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        FOREIGN KEY(`playlistId`) REFERENCES `playlists`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_track_snapshots_playlistId` ON `playlist_track_snapshots` (`playlistId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_track_snapshots_songId` ON `playlist_track_snapshots` (`songId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_track_snapshots_playlistId_orderIndex` ON `playlist_track_snapshots` (`playlistId`, `orderIndex`)")
+                // Backfill snapshots from the still-resolvable song metadata. Rows whose song no
+                // longer exists (or is only a blank-uri placeholder) keep an empty placeholder
+                // snapshot: they become visible as stale entries that the user can re-match or remove.
+                db.execSQL(
+                    """
+                    INSERT INTO `playlist_track_snapshots` (
+                        `playlistId`, `songId`, `orderIndex`, `title`, `artist`, `album`,
+                        `fileName`, `filePath`, `uri`, `durationMs`, `fileSizeBytes`,
+                        `artworkUri`, `createdAt`, `updatedAt`
+                    )
+                    SELECT
+                        ps.`playlistId`,
+                        ps.`songId`,
+                        ps.`orderIndex`,
+                        CASE WHEN s.`id` IS NOT NULL AND TRIM(COALESCE(s.`uri`, '')) <> '' THEN COALESCE(s.`title`, '') ELSE '' END,
+                        CASE WHEN s.`id` IS NOT NULL AND TRIM(COALESCE(s.`uri`, '')) <> '' THEN COALESCE(s.`artist`, '') ELSE '' END,
+                        CASE WHEN s.`id` IS NOT NULL AND TRIM(COALESCE(s.`uri`, '')) <> '' THEN COALESCE(s.`album`, '') ELSE '' END,
+                        '',
+                        CASE WHEN s.`id` IS NOT NULL AND TRIM(COALESCE(s.`uri`, '')) <> '' THEN COALESCE(NULLIF(s.`path`, ''), s.`uri`, '') ELSE '' END,
+                        CASE WHEN s.`id` IS NOT NULL AND TRIM(COALESCE(s.`uri`, '')) <> '' THEN s.`uri` ELSE '' END,
+                        CASE WHEN s.`id` IS NOT NULL AND TRIM(COALESCE(s.`uri`, '')) <> '' THEN COALESCE(s.`duration`, 0) ELSE 0 END,
+                        NULL,
+                        CASE WHEN s.`id` IS NOT NULL AND TRIM(COALESCE(s.`uri`, '')) <> '' THEN s.`artworkUri` ELSE NULL END,
+                        CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                        CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                    FROM `playlist_songs` ps
+                    LEFT JOIN `songs` s ON s.`id` = ps.`songId`
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): RhythmDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -337,7 +401,8 @@ abstract class RhythmDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11
                     )
                     .build()
                     .also { INSTANCE = it }

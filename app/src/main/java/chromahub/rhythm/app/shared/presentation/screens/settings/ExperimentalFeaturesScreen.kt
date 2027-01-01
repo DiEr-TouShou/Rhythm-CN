@@ -210,8 +210,7 @@ fun LabsSettingsScreen(
     var restartDialogMessage by remember { mutableStateOf("") }
 
     val audioRoutingMode by appSettings.audioRoutingMode.collectAsState()
-    val isBitPerfect = audioRoutingMode == "app"
-    var showAudioRoutingDialog by remember { mutableStateOf(false) }
+    val isBitPerfect = chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy.isStrictMode(audioRoutingMode)
 
     val playbackPrefs = remember(appSettings) { appSettings.playbackPrefs }
     val uiPrefs = remember(appSettings) { appSettings.uiPrefs }
@@ -317,11 +316,14 @@ fun LabsSettingsScreen(
                             icon = RhythmIcons.Devices.Usb,
                             title = context.getString(R.string.settings_audio_routing_mode),
                             description = when (audioRoutingMode) {
-                                "app" -> context.getString(R.string.audio_routing_app)
-                                "system" -> context.getString(R.string.audio_routing_system)
-                                else -> context.getString(R.string.audio_routing_default)
+                                chromahub.rhythm.app.infrastructure.audio.output.AudioOutputMode.USB_BIT_PERFECT ->
+                                    context.getString(R.string.audio_routing_app)
+                                chromahub.rhythm.app.infrastructure.audio.output.AudioOutputMode.SYSTEM_FORCED ->
+                                    context.getString(R.string.audio_routing_system)
+                                chromahub.rhythm.app.infrastructure.audio.output.AudioOutputMode.SYSTEM_DEFAULT ->
+                                    context.getString(R.string.audio_routing_default)
                             },
-                            onClick = { showAudioRoutingDialog = true },
+                            onClick = { onNavigateTo(SettingsRoutes.PROFESSIONAL_AUDIO_OUTPUT) },
                             settingKey = "audioRoutingMode"
                         ),
                         SettingItem(
@@ -658,15 +660,6 @@ fun LabsSettingsScreen(
                 showRestartDialog = false
             },
             message = restartDialogMessage
-        )
-    }
-
-    if (showAudioRoutingDialog) {
-        AudioRoutingDialog(
-            onDismiss = { showAudioRoutingDialog = false },
-            appSettings = appSettings,
-            context = context,
-            haptic = haptic
         )
     }
 

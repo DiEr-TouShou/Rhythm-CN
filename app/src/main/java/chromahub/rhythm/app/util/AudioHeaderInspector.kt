@@ -26,7 +26,8 @@ object AudioHeaderInspector {
         val bitDepth: Int = 0,
         val channelCount: Int = 0,
         val bitrateKbps: Int = 0,
-        val totalSamples: Long = 0L
+        val totalSamples: Long = 0L,
+        val isFloat: Boolean = false
     )
 
     private const val MAX_HEADER_READ_BYTES = 262_144
@@ -148,11 +149,13 @@ object AudioHeaderInspector {
 
                 var validBits = bitsPerSample
                 var isPcmOrFloat = formatTag == 1 || formatTag == 3
+                var isFloat = formatTag == 3
                 if (formatTag == 0xFFFE && chunkSize >= 40 && bodyOffset + 40 <= data.size) {
                     val sampleBits = u16LE(data, bodyOffset + 18)
                     if (sampleBits > 0) validBits = sampleBits
                     val subFormatTag = u16LE(data, bodyOffset + 24)
                     isPcmOrFloat = subFormatTag == 1 || subFormatTag == 3
+                    isFloat = subFormatTag == 3
                 }
                 val bitrateKbps = if (byteRate > 0L) ((byteRate * 8L) / 1000L).toInt() else 0
                 return InspectedHeader(
@@ -161,7 +164,8 @@ object AudioHeaderInspector {
                     sampleRateHz = sampleRate,
                     bitDepth = validBits,
                     channelCount = channels,
-                    bitrateKbps = bitrateKbps
+                    bitrateKbps = bitrateKbps,
+                    isFloat = isFloat
                 )
             }
             val step = 8 + chunkSize + (chunkSize and 1)
@@ -190,6 +194,7 @@ object AudioHeaderInspector {
                     ascii(data, bodyOffset + 18, 4)
                 } else "NONE"
                 val isLossless = compressionType in setOf("NONE", "sowt", "fl32", "fl64", "twos", "RAW ", "raw ")
+                val isFloat = compressionType == "fl32" || compressionType == "fl64"
                 val bitrateKbps = if (sampleRate > 0 && channels > 0 && bitDepth > 0 && isLossless) {
                     (sampleRate.toLong() * channels * bitDepth / 1000L).toInt()
                 } else 0
@@ -200,7 +205,8 @@ object AudioHeaderInspector {
                     bitDepth = bitDepth,
                     channelCount = channels,
                     bitrateKbps = bitrateKbps,
-                    totalSamples = totalSamples
+                    totalSamples = totalSamples,
+                    isFloat = isFloat
                 )
             }
             val step = 8 + chunkSize + (chunkSize and 1)

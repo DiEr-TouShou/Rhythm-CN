@@ -153,6 +153,7 @@ import chromahub.rhythm.app.features.local.presentation.screens.EqualizerScreen
 import chromahub.rhythm.app.shared.presentation.screens.player.PlayerScreen
 
 import chromahub.rhythm.app.features.local.presentation.screens.PlaylistDetailScreen
+import chromahub.rhythm.app.features.local.presentation.screens.PlaylistRepairScreen
 import chromahub.rhythm.app.features.local.presentation.screens.ArtistDetailScreen
 import chromahub.rhythm.app.features.local.presentation.screens.AlbumDetailScreen
 import chromahub.rhythm.app.shared.presentation.screens.settings.SettingsScreenWrapper
@@ -267,6 +268,9 @@ sealed class Screen(val route: String) {
     object AddToPlaylist : Screen("add_to_playlist")
     object PlaylistDetail : Screen("playlist/{playlistId}") {
         fun createRoute(playlistId: String) = "playlist/$playlistId"
+    }
+    object PlaylistRepair : Screen("playlist_repair/{playlistId}") {
+        fun createRoute(playlistId: String) = "playlist_repair/${Uri.encode(playlistId)}"
     }
     object ArtistDetail : Screen("artist/{artistName}") {
         fun createRoute(artistName: String) = "artist/${Uri.encode(artistName)}"
@@ -4242,6 +4246,9 @@ private fun LocalNavigationContent(
                             onUpdatePlaylistSongs = { newSongList ->
                                 viewModel.updatePlaylistSongs(playlistId, newSongList)
                             },
+                            onOpenPlaylistRepair = {
+                                navController.navigate(Screen.PlaylistRepair.createRoute(playlistId))
+                            },
                             onPlayNext = { song ->
                                 viewModel.playNext(song)
                             },
@@ -4284,6 +4291,51 @@ private fun LocalNavigationContent(
                             }
                         )
                     }
+                }
+
+                // Playlist stale-entry repair page (re-match / remove entries whose file is missing)
+                composable(
+                    route = Screen.PlaylistRepair.route,
+                    arguments = listOf(
+                        navArgument("playlistId") {
+                            type = NavType.StringType
+                        }
+                    ),
+                    enterTransition = {
+                        fadeIn(animationSpec = tween(250)) +
+                                slideInVertically(
+                                    initialOffsetY = { it / 8 },
+                                    animationSpec = tween(300, easing = EaseInOutQuart)
+                                )
+                    },
+                    exitTransition = {
+                        fadeOut(animationSpec = tween(220))
+                    },
+                    popEnterTransition = {
+                        fadeIn(animationSpec = tween(220))
+                    },
+                    popExitTransition = {
+                        fadeOut(animationSpec = tween(200)) +
+                                slideOutVertically(
+                                    targetOffsetY = { it / 8 },
+                                    animationSpec = tween(250, easing = EaseInOutQuart)
+                                )
+                    }
+                ) { backStackEntry ->
+                    val playlistId = backStackEntry.arguments?.getString("playlistId") ?: ""
+                    val playlist = playlists.find { it.id == playlistId }
+                    PlaylistRepairScreen(
+                        playlistId = playlistId,
+                        playlistName = playlist?.name ?: "",
+                        onBack = {
+                            if (!navController.popBackStack()) {
+                                navigateBackOrToLanding()
+                            }
+                        },
+                        onPlaylistsChanged = {
+                            viewModel.reloadPlaylistsFromSettings()
+                        }
+                    )
                 }
 
                 // Artist Detail Screen

@@ -54,6 +54,7 @@ import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.util.HapticType
 import chromahub.rhythm.app.util.HapticUtils
 import chromahub.rhythm.app.util.LrcUtils
+import chromahub.rhythm.app.util.LyricsDisplayPipeline
 import chromahub.rhythm.app.util.LyricLine
 import chromahub.rhythm.app.util.LyricsParser
 import chromahub.rhythm.app.util.SemanticLyrics
@@ -222,6 +223,7 @@ internal fun RhythmPlayerLyricsPanel(
             else -> {
                 val localAppSettings = remember(context) { AppSettings.getInstance(context) }
                 val autoWordSync by localAppSettings.translationAutoWord.collectAsState()
+                val displayRules = rememberLyricsDisplayRules()
                 val wordByWordLyrics = remember(lyrics, autoWordSync) {
                     lyrics.getWordByWordLyricsOrNull() ?: run {
                         if (autoWordSync && lyrics.syncedLyrics != null) {
@@ -271,8 +273,11 @@ internal fun RhythmPlayerLyricsPanel(
                         )
                     } else {
                         val lyricsText = remember(lyrics) { lyrics.getBestLyrics() ?: "" }
-                        val filteredText = remember(lyricsText, showTranslation, showRomanization) {
-                            filterPlainLyricsByPreference(lyricsText, showTranslation, showRomanization)
+                        val filteredText = remember(lyricsText, showTranslation, showRomanization, displayRules) {
+                            LyricsDisplayPipeline.filterPlainText(
+                                filterPlainLyricsByPreference(lyricsText, showTranslation, showRomanization),
+                                displayRules
+                            )
                         }
                         val likelySynced = remember(lyricsText) {
                             Regex("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{0,3})?]").containsMatchIn(lyricsText)

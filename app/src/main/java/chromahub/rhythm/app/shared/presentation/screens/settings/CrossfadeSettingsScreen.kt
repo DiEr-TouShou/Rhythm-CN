@@ -78,7 +78,7 @@ fun CrossfadeSettingsScreen(
     val batterySaverEnableOffload by appSettings.batterySaverEnableOffload.collectAsState()
     val isOffloadEnforced = batterySaverEnabled && (batterySaverMode == "auto" || (batterySaverMode == "manual" && batterySaverEnableOffload))
     val audioRoutingMode by appSettings.audioRoutingMode.collectAsState()
-    val isBitPerfect = audioRoutingMode == "app"
+    val isBitPerfect = chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy.isStrictMode(audioRoutingMode)
 
     CollapsibleHeaderScreen(
         title = context.getString(R.string.settings_crossfade),
@@ -118,7 +118,7 @@ fun CrossfadeSettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = when {
-                                isBitPerfect -> "Disabled (Bit-Perfect)"
+                                isBitPerfect -> stringResource(R.string.audio_routing_bit_perfect_disabled_title)
                                 isOffloadEnforced -> "Disabled (Lite Mode)"
                                 else -> stringResource(if (crossfade) R.string.status_active else R.string.status_disabled)
                             },

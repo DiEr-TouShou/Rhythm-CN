@@ -33,9 +33,10 @@ internal object TransitionSchedulingPolicy {
         isPlaying: Boolean,
         crossfadeEnabled: Boolean,
         isBitPerfect: Boolean = false,
-        isOffloadEnforced: Boolean = false
+        isOffloadEnforced: Boolean = false,
+        hasTrackGap: Boolean = false
     ): Boolean {
-        return crossfadeEnabled && isPlaying && !isBitPerfect && !isOffloadEnforced
+        return crossfadeEnabled && isPlaying && !isBitPerfect && !isOffloadEnforced && !hasTrackGap
     }
 
     /**

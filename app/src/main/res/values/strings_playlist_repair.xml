@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plrep_title">修复失效歌曲</string>
+    <string name="plrep_back">返回</string>
+    <string name="plrep_menu_entry">修复失效歌曲</string>
+    <string name="plrep_menu_entry_all">修复全部歌单</string>
+    <string name="plrep_stale_badge">文件已失效</string>
+    <string name="plrep_stale_pending">待重新匹配</string>
+    <string name="plrep_banner">%1$d 首歌曲的文件已失效</string>
+    <string name="plrep_banner_action">查看并修复</string>
+    <string name="plrep_action_rematch">重新匹配</string>
+    <string name="plrep_action_auto_match">自动匹配</string>
+    <string name="plrep_action_remove">移除</string>
+    <string name="plrep_action_clear_stale">清空失效项</string>
+    <string name="plrep_action_repair_all">修复失效歌曲</string>
+    <string name="plrep_action_repair_all_playlists">重新匹配全部歌单</string>
+    <string name="plrep_action_skip">跳过</string>
+    <string name="plrep_action_cancel">取消</string>
+    <string name="plrep_section_stale">失效条目</string>
+    <string name="plrep_section_valid">有效条目</string>
+    <string name="plrep_section_valid_more">其余 %1$d 首有效歌曲可在歌单播放列表中播放</string>
+    <string name="plrep_empty">这个歌单没有失效条目</string>
+    <string name="plrep_loading">正在读取歌单…</string>
+    <string name="plrep_stale_title_unknown">未知标题</string>
+    <string name="plrep_stale_artist_unknown">未知歌手</string>
+    <string name="plrep_label_title">标题</string>
+    <string name="plrep_label_artist">歌手</string>
+    <string name="plrep_label_album">专辑</string>
+    <string name="plrep_label_path">路径</string>
+    <string name="plrep_label_duration">时长</string>
+    <string name="plrep_duration_seconds">%1$d 秒</string>
+    <string name="plrep_manual_title">选择要匹配的歌曲</string>
+    <string name="plrep_manual_subtitle">无法唯一确定失效条目的本地歌曲，找到 %1$d 个候选</string>
+    <string name="plrep_candidate_duration">时长 %1$s</string>
+    <string name="plrep_message_repaired">已恢复 %1$d 首，仍缺失 %2$d 首</string>
+    <string name="plrep_message_repaired_with_manual">已恢复 %1$d 首，仍缺失 %2$d 首（其中 %3$d 首有多个候选，可手动选择）</string>
+    <string name="plrep_message_repaired_all">已恢复 %1$d 首，仍缺失 %2$d 首</string>
+    <string name="plrep_message_cleared">已移除 %1$d 首失效条目</string>
+    <string name="plrep_message_removed">已移除失效条目</string>
+    <string name="plrep_message_merged">已合并重复条目</string>
+    <string name="plrep_message_auto_none">未找到可自动匹配的歌曲，请手动选择</string>
+    <string name="plrep_message_auto_done">已自动匹配为“%1$s”</string>
+    <string name="plrep_message_not_found">无法应用匹配，条目可能已变化</string>
+    <string name="plrep_message_no_candidates">没有可用的本地候选歌曲</string>
+    <string name="plrep_message_applied">已更新歌单条目</string>
+    <string name="plrep_message_failed">操作失败：%1$s</string>
+</resources>

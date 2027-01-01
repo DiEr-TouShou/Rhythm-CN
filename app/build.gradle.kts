@@ -44,8 +44,8 @@ android {
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 575211445
-        versionName = overrideVersionName ?: "5.7.521.1434-CN-RC2.3"
+        versionCode = overrideVersionCode ?: 575211446
+        versionName = overrideVersionName ?: "5.7.521.1434-CN-RC3"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
         buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2027-01-01"}\"")
@@ -188,6 +188,9 @@ android {
         resources {
             merges += "/META-INF/INDEX.LIST"
             merges += "**/io.netty.versions.properties"
+            // kuromoji-ipadic and kuromoji-core both package this notice file.
+            excludes += "META-INF/CONTRIBUTORS.md"
+            excludes += "META-INF/LICENSE.md"
         }
     }
 
@@ -321,6 +324,9 @@ dependencies {
     // Audio metadata editing
     implementation(libs.net.jthink.jaudiotagger)
     implementation(libs.taglib)
+
+    // Offline Japanese lyrics reading (pure Java tokenizer with bundled IPADIC dictionary)
+    implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
     
     // Network
     implementation(libs.com.squareup.retrofit2.retrofit)

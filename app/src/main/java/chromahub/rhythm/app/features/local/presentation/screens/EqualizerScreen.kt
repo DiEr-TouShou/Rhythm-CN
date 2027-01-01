@@ -346,7 +346,7 @@ fun EqualizerScreen(
 
     val appSettings = remember { AppSettings.getInstance(context) }
     val audioRoutingMode by appSettings.audioRoutingMode.collectAsState()
-    val isBitPerfectActive = audioRoutingMode == "app"
+    val isBitPerfectActive = chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy.isStrictMode(audioRoutingMode)
     val isAudioOffloadActive by appSettings.isAudioOffloadActive.collectAsState()
     val batterySaverEnabled by appSettings.batterySaverEnabled.collectAsState()
     val batterySaverMode by appSettings.batterySaverMode.collectAsState()
@@ -799,7 +799,7 @@ fun EqualizerScreen(
                             Text(
                                 text = when {
                                     isOffloadEnforced -> "Disabled (Lite Mode)"
-                                    isBitPerfectActive -> "Disabled (Bit-Perfect Mode)"
+                                    isBitPerfectActive -> stringResource(R.string.audio_routing_bit_perfect_disabled_title)
                                     isEqualizerEnabled -> stringResource(R.string.common_active)
                                     else -> stringResource(R.string.common_disabled)
                                 },
@@ -1321,7 +1321,7 @@ fun EqualizerScreen(
                         },
                         statusText = when {
                             isOffloadEnforced -> "Disabled (Lite Mode)"
-                            isBitPerfectActive -> "Disabled (Bit-Perfect Mode)"
+                            isBitPerfectActive -> stringResource(R.string.audio_routing_bit_perfect_disabled_title)
                             !isBassBoostAvailableState -> stringResource(R.string.common_unavailable)
                             isBassBoostEnabled -> stringResource(R.string.common_active)
                             isAudioOffloadActive -> "Enhance Lows\n(will disable offload)"
@@ -1358,7 +1358,7 @@ fun EqualizerScreen(
                         },
                         statusText = when {
                             isOffloadEnforced -> "Disabled (Lite Mode)"
-                            isBitPerfectActive -> "Disabled (Bit-Perfect Mode)"
+                            isBitPerfectActive -> stringResource(R.string.audio_routing_bit_perfect_disabled_title)
                             !isSpatializationAvailable -> stringResource(R.string.eq_mono_only)
                             isVirtualizerEnabled -> stringResource(R.string.common_active)
                             isAudioOffloadActive -> "Widen Sound\n(will disable offload)"

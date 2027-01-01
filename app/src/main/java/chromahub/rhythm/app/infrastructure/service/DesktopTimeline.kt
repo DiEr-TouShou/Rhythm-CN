@@ -4,15 +4,23 @@ package chromahub.rhythm.app.infrastructure.service
 import chromahub.rhythm.app.shared.data.model.LyricsData
 import chromahub.rhythm.app.shared.presentation.components.lyrics.LyricsSyncEngine
 import chromahub.rhythm.app.shared.presentation.components.lyrics.SyncLine
+import chromahub.rhythm.app.util.LyricsDisplayPipeline
+import chromahub.rhythm.app.util.LyricsDisplayRules
 import chromahub.rhythm.app.util.LyricsParser
 import chromahub.rhythm.app.util.RhythmLyricsParser
 import chromahub.rhythm.app.util.WordByWordLyricLine
 import chromahub.rhythm.app.util.WordByWordWord
 
 internal object DesktopTimeline {
-    fun parse(data: LyricsData): List<SyncLine> {
-        val words = data.wordByWordLyrics?.let { RhythmLyricsParser.parseWordByWordLyrics(it) }.orEmpty()
-        if (words.isNotEmpty()) return prepare(LyricsSyncEngine.fromWordByWord(words))
+    fun parse(
+        data: LyricsData,
+        rules: LyricsDisplayRules = LyricsDisplayRules()
+    ): List<SyncLine> {
+        val rawWords = data.wordByWordLyrics?.let { RhythmLyricsParser.parseWordByWordLyrics(it) }.orEmpty()
+        if (rawWords.isNotEmpty()) {
+            val words = LyricsDisplayPipeline.filterWordByWordLines(rawWords, rules)
+            return prepare(LyricsSyncEngine.fromWordByWord(words))
+        }
         val lrc = data.syncedLyrics ?: return emptyList()
         if (LyricsParser.hasWordTimestamps(lrc)) {
             val enhanced = runCatching {
@@ -24,9 +32,13 @@ internal object DesktopTimeline {
                     )
                 }
             }.getOrNull()
-            if (!enhanced.isNullOrEmpty()) return prepare(LyricsSyncEngine.fromWordByWord(enhanced))
+            if (!enhanced.isNullOrEmpty()) {
+                val filtered = LyricsDisplayPipeline.filterWordByWordLines(enhanced, rules)
+                return prepare(LyricsSyncEngine.fromWordByWord(filtered))
+            }
         }
-        return prepare(LyricsSyncEngine.fromSyncedLines(LyricsParser.parseLyrics(lrc)))
+        val synced = LyricsDisplayPipeline.filterLyricLines(LyricsParser.parseLyrics(lrc), rules)
+        return prepare(LyricsSyncEngine.fromSyncedLines(synced))
     }
 
     // Preserve authored boundaries. Only estimate the intervals missing from line-only LRC.

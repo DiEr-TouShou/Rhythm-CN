@@ -3349,12 +3349,13 @@ object MediaUtils {
                     "png" -> score += 2
                     "jpeg" -> score += 1
                 }
-                if (file.nameWithoutExtension.contentEquals("albumart", true)) score += 24
-                else if (file.nameWithoutExtension.contentEquals("cover", true)) score += 20
-                else if (file.nameWithoutExtension.startsWith("albumart", true)) score += 16
-                else if (file.nameWithoutExtension.startsWith("cover", true)) score += 12
-                else if (file.nameWithoutExtension.contains("albumart", true)) score += 8
-                else if (file.nameWithoutExtension.contains("cover", true)) score += 4
+                val nameLower = file.nameWithoutExtension.lowercase()
+                if (nameLower == "albumart") score += 24
+                else if (nameLower == "cover" || nameLower == "front" || nameLower == "封面") score += 20
+                else if (nameLower.startsWith("albumart")) score += 16
+                else if (nameLower.startsWith("cover") || nameLower.startsWith("front") || nameLower.startsWith("封面")) score += 12
+                else if (nameLower.contains("albumart")) score += 8
+                else if (nameLower.contains("cover") || nameLower.contains("front")) score += 4
                 if (bestScore < score) {
                     bestScore = score
                     bestFile = file
@@ -3701,4 +3702,3 @@ object MediaUtils {
         return fallbackEntry?.value?.get(0)?.trim()
     }
 }
-

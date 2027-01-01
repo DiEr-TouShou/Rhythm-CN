@@ -184,6 +184,7 @@ object SettingsRoutes {
     const val CRASH_LOG_HISTORY = "crash_log_history_settings"
     const val QUEUE = "queue_settings"
     const val PLAYBACK = "playback_settings"
+    const val PROFESSIONAL_AUDIO_OUTPUT = "professional_audio_output_settings"
     const val LYRICS = "lyrics_settings"
     const val WIDGET = "widget_settings"
     const val HOME_SCREEN = "home_screen_settings"
@@ -375,6 +376,13 @@ fun SettingsScreen(
                 items = buildList {
                     // Equalizer is available in both LOCAL and STREAMING modes
                     add(SettingItem(RhythmIcons.Equalizer, context.getString(R.string.settings_equalizer_title), context.getString(R.string.settings_equalizer_desc), palette = SettingsPalettes.Coral, onClick = { onNavigateTo(SettingsRoutes.EQUALIZER) }))
+                    add(SettingItem(
+                        icon = MaterialSymbolIcon("settings_input_hdmi"),
+                        title = context.getString(R.string.audio_output_title),
+                        description = context.getString(R.string.audio_output_mode_desc),
+                        palette = SettingsPalettes.SkyBlue,
+                        onClick = { onNavigateTo(SettingsRoutes.PROFESSIONAL_AUDIO_OUTPUT) }
+                    ))
                     add(SettingItem(
                         icon = MaterialSymbolIcon("lyrics"),
                         title = context.getString(R.string.settings_lyrics_source),
@@ -1051,6 +1059,11 @@ fun SettingsScreenWrapper(
                             onBackClick = handleBack,
                             onNavigateTo = onNavigateToSubsetting
                         )
+                        SettingsRoutes.PROFESSIONAL_AUDIO_OUTPUT ->
+                            chromahub.rhythm.app.features.local.presentation.screens.ProfessionalAudioOutputScreen(
+                                onBackClick = handleBack,
+                                onNavigateTo = onNavigateToSubsetting
+                            )
                         SettingsRoutes.REPLAY_GAIN -> ReplayGainSettingsScreen(
                             onBackClick = handleBack,
                             onNavigateTo = onNavigateToSubsetting
@@ -1218,6 +1231,11 @@ fun SettingsScreenWrapper(
                     onBackClick = handleBack,
                     onNavigateTo = onNavigateToSubsetting
                 )
+                SettingsRoutes.PROFESSIONAL_AUDIO_OUTPUT ->
+                    chromahub.rhythm.app.features.local.presentation.screens.ProfessionalAudioOutputScreen(
+                        onBackClick = handleBack,
+                        onNavigateTo = onNavigateToSubsetting
+                    )
                 SettingsRoutes.REPLAY_GAIN -> ReplayGainSettingsScreen(
                     onBackClick = handleBack,
                     onNavigateTo = onNavigateToSubsetting

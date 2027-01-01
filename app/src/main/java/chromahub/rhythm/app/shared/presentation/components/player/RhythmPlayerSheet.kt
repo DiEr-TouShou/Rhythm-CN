@@ -469,6 +469,16 @@ fun RhythmPlayerSheet(
                                 expansionFractionProvider = expansionFractionProvider
                             )
                         }
+                        if (isExpanded) {
+                            ABRepeatOverlay(
+                                musicViewModel = musicViewModel,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .statusBarsPadding()
+                                    .padding(start = 12.dp, top = 64.dp)
+                                    .zIndex(24f)
+                            )
+                        }
                     }
                 }
             }

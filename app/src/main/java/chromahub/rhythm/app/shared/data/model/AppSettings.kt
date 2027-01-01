@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import chromahub.rhythm.app.R
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputMode
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -800,26 +801,33 @@ class AppSettings private constructor(context: Context) {
     private val _skipSilenceEnabled = MutableStateFlow(prefs.getBoolean(KEY_SKIP_SILENCE, false))
     val skipSilenceEnabled: StateFlow<Boolean> = _skipSilenceEnabled.asStateFlow()
     
-    private val _audioRoutingMode = MutableStateFlow(
-        run {
-            val savedMode = prefs.getString(KEY_AUDIO_ROUTING_MODE, "default") ?: "default"
-            if (!prefs.getBoolean(KEY_USB_BIT_PERFECT_MIGRATED, false)) {
-                val legacyBitPerfectUsb = prefs.getBoolean("usb_bit_perfect_enabled", false)
-                val migratedMode = if (legacyBitPerfectUsb && savedMode == "default") "app" else savedMode
-                prefs.edit {
-                    if (migratedMode != savedMode) {
-                        putString(KEY_AUDIO_ROUTING_MODE, migratedMode)
-                    }
-                    remove("usb_bit_perfect_enabled")
-                    putBoolean(KEY_USB_BIT_PERFECT_MIGRATED, true)
-                }
-                migratedMode
-            } else {
-                savedMode
+    private val initialAudioRoutingMode: Pair<AudioOutputMode, String?> = run {
+        val savedRaw = prefs.getString(KEY_AUDIO_ROUTING_MODE, AudioOutputMode.LEGACY_DEFAULT)
+            ?: AudioOutputMode.LEGACY_DEFAULT
+        var migratedRaw = savedRaw
+        if (!prefs.getBoolean(KEY_USB_BIT_PERFECT_MIGRATED, false)) {
+            val legacyBitPerfectUsb = prefs.getBoolean("usb_bit_perfect_enabled", false)
+            if (legacyBitPerfectUsb && AudioOutputMode.fromStored(savedRaw) == AudioOutputMode.SYSTEM_DEFAULT) {
+                migratedRaw = AudioOutputMode.LEGACY_APP
             }
         }
-    )
-    val audioRoutingMode: StateFlow<String> = _audioRoutingMode.asStateFlow()
+        val unknownRaw = migratedRaw.takeUnless { AudioOutputMode.isKnown(it) }
+        val mode = AudioOutputMode.fromStored(migratedRaw)
+        prefs.edit {
+            // Keep the existing key and migrate every legacy/unknown value to a stable new value.
+            if (prefs.getString(KEY_AUDIO_ROUTING_MODE, null) != mode.storageValue) {
+                putString(KEY_AUDIO_ROUTING_MODE, mode.storageValue)
+            }
+            remove("usb_bit_perfect_enabled")
+            putBoolean(KEY_USB_BIT_PERFECT_MIGRATED, true)
+        }
+        mode to unknownRaw
+    }
+    private val _audioRoutingMode = MutableStateFlow(initialAudioRoutingMode.first)
+    /** The original stored value when an unknown legacy value was safely normalized to system. */
+    val audioRoutingModeLegacyUnknown: StateFlow<String?> =
+        MutableStateFlow(initialAudioRoutingMode.second).asStateFlow()
+    val audioRoutingMode: StateFlow<AudioOutputMode> = _audioRoutingMode.asStateFlow()
 
     private val _audioEngineSoftwareEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUDIO_ENGINE_SOFTWARE_ENABLED, true))
     val audioEngineSoftwareEnabled: StateFlow<Boolean> = _audioEngineSoftwareEnabled.asStateFlow()
@@ -2547,11 +2555,15 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         Log.d("AppSettings", "Skip silence ${if (enable) "enabled" else "disabled"}")
     }
     
-    fun setAudioRoutingMode(mode: String) {
-        require(mode in listOf("default", "app", "system")) { "Invalid audio routing mode: $mode" }
-        prefs.edit { putString(KEY_AUDIO_ROUTING_MODE, mode) }
+    fun setAudioRoutingMode(mode: AudioOutputMode) {
+        prefs.edit { putString(KEY_AUDIO_ROUTING_MODE, mode.storageValue) }
         _audioRoutingMode.value = mode
-        Log.d("AppSettings", "Audio routing mode set to: $mode")
+        Log.d("AppSettings", "Audio routing mode set to: ${mode.storageValue}")
+    }
+
+    /** Compatibility bridge for legacy dialog callers; new code uses the typed overload. */
+    fun setAudioRoutingMode(mode: String) {
+        setAudioRoutingMode(AudioOutputMode.fromStored(mode))
     }
 
     fun setAudioEngineSoftwareEnabled(enabled: Boolean) {
@@ -5781,7 +5793,9 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _replayGainPreampUntagged.value = prefs.getFloat(KEY_REPLAY_GAIN_PREAMP_UNTAGGED, 0f)
         _audioOffloadEnabled.value = prefs.getBoolean(KEY_AUDIO_OFFLOAD_ENABLED, false)
         _skipSilenceEnabled.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
-        _audioRoutingMode.value = prefs.getString(KEY_AUDIO_ROUTING_MODE, "default") ?: "default"
+        _audioRoutingMode.value = AudioOutputMode.fromStored(
+            prefs.getString(KEY_AUDIO_ROUTING_MODE, AudioOutputMode.SYSTEM_DEFAULT.storageValue)
+        )
         _batterySaverEnabled.value = prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, false)
         _batterySaverMode.value = prefs.getString(KEY_BATTERY_SAVER_MODE, "auto") ?: "auto"
         _batterySaverDisableHaptics.value = prefs.getBoolean(KEY_BATTERY_SAVER_DISABLE_HAPTICS, true)

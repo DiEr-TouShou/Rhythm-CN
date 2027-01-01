@@ -16,10 +16,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import chromahub.rhythm.app.features.local.data.database.RhythmDatabase
 import chromahub.rhythm.app.features.local.data.database.entity.PlaylistEntity
-import chromahub.rhythm.app.features.local.data.database.entity.PlaylistSongEntity
+import chromahub.rhythm.app.features.local.data.database.entity.PlaylistTrackSnapshotEntity
 import chromahub.rhythm.app.features.local.data.database.entity.toSong
+import chromahub.rhythm.app.features.local.data.playlist.PlaylistRepairManager
+import chromahub.rhythm.app.features.local.data.playlist.PlaylistTrackDraft
+import chromahub.rhythm.app.features.local.data.playlist.PlaylistTrackMatcher
 import chromahub.rhythm.app.shared.data.model.AppSettings
-import chromahub.rhythm.app.shared.data.model.Playlist
 import chromahub.rhythm.app.shared.data.model.Song
 import chromahub.rhythm.app.util.PlaylistImportExportUtils
 import chromahub.rhythm.app.util.PlaylistSerializer
@@ -95,16 +97,10 @@ class M3uSyncWorker(
                         val doc = existingDoc ?: return@forEach
                         val content = readDocumentText(doc) ?: return@forEach
                         val parsed = PlaylistSerializer.parseM3u(content)
-                        val resolved = PlaylistSerializer.resolveEntries(parsed.entries, getAvailableSongs())
-                        if (resolved.isNotEmpty() || parsed.entries.isEmpty()) {
-                            val entries = resolved.mapIndexed { idx, song ->
-                                PlaylistSongEntity(
-                                    playlistId = entity.id,
-                                    songId = song.id,
-                                    orderIndex = idx
-                                )
-                            }
-                            playlistDao.updatePlaylistSongs(entity.id, entries)
+                        val statuses = PlaylistSerializer.resolveEntriesWithStatus(parsed.entries, getAvailableSongs())
+                        if (statuses.isNotEmpty() || parsed.entries.isEmpty()) {
+                            val drafts = buildImportTrackDrafts(parsed.entries, statuses)
+                            playlistDao.replacePlaylistTracks(entity.id, drafts)
                             playlistDao.insertPlaylist(
                                 entity.copy(
                                     dateModified = doc.lastModified().coerceAtLeast(entity.dateModified)
@@ -114,21 +110,23 @@ class M3uSyncWorker(
                     }
 
                     M3uSyncAction.EXPORT_TO_DOCUMENT -> {
-                        val songs = playlistDao.getSongsForPlaylist(entity.id).map { it.toSong() }
-                        val model = Playlist(
-                            id = entity.id,
-                            name = entity.name,
-                            songs = songs,
-                            dateCreated = entity.dateCreated,
-                            dateModified = entity.dateModified,
-                            artworkUri = entity.artworkUri?.toUri()
-                        )
+                        // Export valid songs AND stale snapshot entries (as their last known
+                        // path) so a missing file can be restored on a later import/sync.
+                        val tracks = PlaylistRepairManager(db).loadTracks(entity.id)
                         val content = buildString {
                             append("#EXTM3U\n")
-                            append("#PLAYLIST:${model.name}\n")
-                            model.songs.forEach { song ->
-                                append("#EXTINF:${song.duration / 1000},${song.artist} - ${song.title}\n")
-                                append("${song.path?.takeIf { it.isNotBlank() } ?: song.uri}\n")
+                            append("#PLAYLIST:${entity.name}\n")
+                            tracks.forEach { track ->
+                                val location = track.song?.let { song ->
+                                    song.path?.takeIf { it.isNotBlank() } ?: song.uri
+                                } ?: track.snapshot.filePath.takeIf { it.isNotBlank() }
+                                    ?: track.snapshot.uri
+                                if (location.isBlank()) return@forEach
+                                val title = track.displayTitle
+                                val artist = track.displayArtist
+                                val label = if (artist.isBlank()) title else "$artist - $title"
+                                append("#EXTINF:${track.durationMs / 1000},$label\n")
+                                append("$location\n")
                             }
                         }
                         val docFile = existingDoc ?: rootDir.createFile("application/x-mpegURL", targetName)
@@ -151,8 +149,9 @@ class M3uSyncWorker(
                 val content = readDocumentText(doc) ?: return@forEach
                 val parsed = PlaylistSerializer.parseM3u(content)
                 if (parsed.entries.isEmpty()) return@forEach
-                val resolved = PlaylistSerializer.resolveEntries(parsed.entries, getAvailableSongs())
-                if (resolved.isEmpty()) return@forEach
+                val statuses = PlaylistSerializer.resolveEntriesWithStatus(parsed.entries, getAvailableSongs())
+                val drafts = buildImportTrackDrafts(parsed.entries, statuses)
+                if (drafts.isEmpty()) return@forEach
 
                 val now = doc.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis()
                 val playlistId = UUID.randomUUID().toString()
@@ -167,16 +166,7 @@ class M3uSyncWorker(
                         artworkUri = null
                     )
                 )
-                playlistDao.updatePlaylistSongs(
-                    playlistId = playlistId,
-                    playlistSongs = resolved.mapIndexed { idx, song ->
-                        PlaylistSongEntity(
-                            playlistId = playlistId,
-                            songId = song.id,
-                            orderIndex = idx
-                        )
-                    }
-                )
+                playlistDao.replacePlaylistTracks(playlistId, drafts)
             }
 
             Result.success()
@@ -193,6 +183,64 @@ class M3uSyncWorker(
                 ?.bufferedReader(Charsets.UTF_8)
                 ?.use { it.readText() }
         }.getOrNull()
+    }
+
+    /**
+     * Converts parsed M3U entries + resolution results into ordered track drafts.
+     * Matched entries use the live song id; unmatched entries get a stable synthetic
+     * id so they are persisted as stale snapshot rows (repairable in-app); entries
+     * whose resolved song was already added earlier in the same file are skipped.
+     */
+    private fun buildImportTrackDrafts(
+        entries: List<PlaylistSerializer.ParsedTrackEntry>,
+        statuses: List<PlaylistSerializer.ResolvedEntry>
+    ): List<PlaylistTrackDraft> {
+        val drafts = ArrayList<PlaylistTrackDraft>(entries.size)
+        entries.forEachIndexed { index, entry ->
+            when (val status = statuses.getOrNull(index)) {
+                is PlaylistSerializer.ResolvedEntry.Matched -> {
+                    val song = status.song
+                    drafts += PlaylistTrackDraft(
+                        songId = song.id,
+                        title = song.title,
+                        artist = song.artist,
+                        album = song.album,
+                        fileName = PlaylistTrackMatcher.fileNameFrom(entry.location),
+                        filePath = entry.location,
+                        uri = song.uri.toString(),
+                        durationMs = song.duration
+                    )
+                }
+                is PlaylistSerializer.ResolvedEntry.Unmatched -> {
+                    val (artist, title) = splitEntryArtistTitle(entry.artist, entry.title)
+                    drafts += PlaylistTrackDraft(
+                        songId = PlaylistTrackSnapshotEntity.SYNTHETIC_SONG_ID_PREFIX + UUID.randomUUID().toString(),
+                        title = title,
+                        artist = artist,
+                        album = entry.album,
+                        fileName = PlaylistTrackMatcher.fileNameFrom(entry.location),
+                        filePath = entry.location,
+                        uri = entry.location,
+                        durationMs = entry.durationMs
+                    )
+                }
+                // Same resolved song already added earlier in this playlist: skip the duplicate.
+                is PlaylistSerializer.ResolvedEntry.Duplicate -> Unit
+                null -> Unit
+            }
+        }
+        return drafts
+    }
+
+    private fun splitEntryArtistTitle(artist: String, title: String): Pair<String, String> {
+        if (artist.isNotBlank()) return artist.trim() to title.trim()
+        val separator = title.indexOf(" - ")
+        if (separator > 0) {
+            val left = title.substring(0, separator).trim()
+            val right = title.substring(separator + 3).trim()
+            if (left.isNotEmpty() && right.isNotEmpty()) return left to right
+        }
+        return "" to title.trim()
     }
 
     enum class M3uSyncAction {

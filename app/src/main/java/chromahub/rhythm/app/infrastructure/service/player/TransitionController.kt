@@ -14,6 +14,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import chromahub.rhythm.app.features.local.data.database.RhythmDatabase
+import chromahub.rhythm.app.features.local.playback.PlaybackRulesStore
 import chromahub.rhythm.app.infrastructure.service.player.automix.SmartMixInput
 import chromahub.rhythm.app.infrastructure.service.player.automix.SmartTransitionPlanner
 import chromahub.rhythm.app.infrastructure.service.player.automix.TagBpmReader
@@ -73,6 +74,7 @@ class TransitionController(
     private var pendingScheduleMediaItem: MediaItem? = null
     private var lastScheduledQueueSnapshot: QueueTimelinePolicy.QueueStructureSnapshot? = null
     private var timelineChangeDebounceJob: Job? = null
+    private val playbackRulesStore = context?.let { PlaybackRulesStore.getInstance(it) }
 
     fun setTransitionListener(listener: TransitionListener) {
         completionListener = listener
@@ -133,7 +135,8 @@ class TransitionController(
         }
     }
 
-    private fun isBitPerfectActive(): Boolean = appSettings.audioRoutingMode.value == "app"
+    private fun isBitPerfectActive(): Boolean =
+        chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)
 
     private fun isOffloadEnforced(): Boolean {
         if (!appSettings.batterySaverEnabled.value) return false
@@ -144,12 +147,18 @@ class TransitionController(
         }
     }
 
+    private fun hasTrackGapRule(player: Player = engine.masterPlayer): Boolean {
+        val store = playbackRulesStore ?: return false
+        return (store.effectiveRule(player.currentMediaItem?.mediaId)?.trackGapMs ?: 0L) > 0L
+    }
+
     private fun canSchedule(player: Player = engine.masterPlayer): Boolean {
         return TransitionSchedulingPolicy.shouldSchedule(
             isPlaying = player.isPlaying,
             crossfadeEnabled = appSettings.crossfade.value,
             isBitPerfect = isBitPerfectActive(),
-            isOffloadEnforced = isOffloadEnforced()
+            isOffloadEnforced = isOffloadEnforced(),
+            hasTrackGap = hasTrackGapRule(player)
         )
     }
 
@@ -341,6 +350,20 @@ class TransitionController(
         }
         scope.launch {
             appSettings.batterySaverEnableOffload.collect { reevaluateSchedule() }
+        }
+        playbackRulesStore?.let { store ->
+            scope.launch {
+                store.globalRule.collect { reevaluateSchedule() }
+            }
+            scope.launch {
+                store.songRules.collect { reevaluateSchedule() }
+            }
+            scope.launch {
+                store.playlistRules.collect { reevaluateSchedule() }
+            }
+            scope.launch {
+                store.activePlaylistId.collect { reevaluateSchedule() }
+            }
         }
     }
 

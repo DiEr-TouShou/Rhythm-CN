@@ -7,6 +7,8 @@ package chromahub.rhythm.app.shared.data.model
 
 import android.os.Parcelable
 import chromahub.rhythm.app.R
+import chromahub.rhythm.app.infrastructure.audio.output.BitPerfectReadiness
+import chromahub.rhythm.app.infrastructure.audio.output.FallbackReason
 import chromahub.rhythm.app.util.AudioQualityDetector
 import kotlinx.parcelize.Parcelize
 import java.util.Locale
@@ -41,6 +43,10 @@ data class PlaybackQualityInfo(
     val isResampled: Boolean = false,
     val resamplingDescription: String? = null,
     val isBitPerfect: Boolean = false,
+    val bitPerfectReadiness: BitPerfectReadiness = BitPerfectReadiness.UNKNOWN,
+    val audioFallbackReason: FallbackReason = FallbackReason.NONE,
+    val effectiveOutputSummary: String? = null,
+    val strictProcessingBypassed: Boolean = false,
 
     val isLossless: Boolean = false,
     val isHiRes: Boolean = false,

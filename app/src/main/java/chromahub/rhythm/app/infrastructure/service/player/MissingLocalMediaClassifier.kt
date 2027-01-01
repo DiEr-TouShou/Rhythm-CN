@@ -15,11 +15,17 @@ object MissingLocalMediaClassifier {
 
     private const val MAX_CAUSE_DEPTH = 8
 
-    /** `content://` and `file://` URIs, plus bare file paths (no scheme). */
+    /**
+     * `content://` and `file://` URIs, plus bare file paths (no scheme). Virtual CUE/CD image
+     * tracks (`rhythm-cue://track/...`) are local too: their backing bytes live in a SAF tree
+     * or a directly readable file, so an unreadable image must count as missing local media
+     * rather than a network item.
+     */
     fun isLocalScheme(scheme: String?): Boolean =
         scheme.isNullOrEmpty() ||
             scheme.equals("content", ignoreCase = true) ||
-            scheme.equals("file", ignoreCase = true)
+            scheme.equals("file", ignoreCase = true) ||
+            scheme.equals("rhythm-cue", ignoreCase = true)
 
     fun isMissingLocalItem(errorCode: Int, cause: Throwable?, uriScheme: String?): Boolean {
         if (!isLocalScheme(uriScheme)) return false

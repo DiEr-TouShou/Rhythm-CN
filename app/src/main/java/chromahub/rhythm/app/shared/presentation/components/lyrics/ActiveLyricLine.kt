@@ -50,16 +50,20 @@ fun ActiveLyricLine(
     activeColor: Color = MaterialTheme.colorScheme.primary,
     inactiveColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
-    val wordLines = remember(lyrics?.wordByWordLyrics) {
+    val rawWordLines = remember(lyrics?.wordByWordLyrics) {
         lyrics?.getWordByWordLyricsOrNull()
             ?.let { RhythmLyricsParser.parseWordByWordLyrics(it) }
             .orEmpty()
     }
-    val syncedLines = remember(lyrics?.syncedLyrics) {
+    val rawSyncedLines = remember(lyrics?.syncedLyrics) {
         lyrics?.getSyncedLyricsOrNull()
             ?.let { LyricsParser.parseLyrics(it) }
             .orEmpty()
     }
+    // Display-layer filtering/masking/reading: source lyrics stay untouched.
+    val displayRules = rememberLyricsDisplayRules()
+    val wordLines = rememberDisplayWordLines(rawWordLines, lyrics?.wordByWordLyrics, displayRules)
+    val syncedLines = rememberDisplayLyricLines(rawSyncedLines, lyrics?.syncedLyrics, displayRules)
 
     val context = LocalContext.current
     val appSettings = remember(context) { AppSettings.getInstance(context) }

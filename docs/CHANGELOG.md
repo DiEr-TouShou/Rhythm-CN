@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - 
 
+## [5.7.521.1434-CN-RC3] - 2027-01-01
+
+### Added
+- **CUE/CD images**: import `.cue` with raw `BIN` (2352-byte sectors) or `WAV` images through the system folder picker, including nested folders. Cue sheets are shown as individual virtual tracks with titles, artists, albums, durations and album artwork.
+- **Playback rules**: A–B repeat, pause after a non-shuffled repeat-all queue wraps, configurable gap between tracks, intro/outro skipping, and repeat-one play counts. Global rules can be overridden per song or per playlist.
+- **Playlist shuffle progress**: shuffle order and played-track progress are remembered per playlist and restored after the app restarts.
+- **Playlist repair**: imported playlists keep entries whose files are unavailable instead of silently dropping them. Missing entries can be re-matched to local songs, auto-repaired, removed individually, or cleared in bulk.
+- **Lyrics display enhancement**: keyword and Java/Kotlin regex filtering, profanity masking, hiding production credits or empty lines, and offline Japanese readings in hiragana or romaji with the bundled Kuromoji dictionary. Display rules never modify the saved lyric source.
+- **Professional audio output**: a dedicated USB bit-perfect output page reports the requested, system-accepted and observable Media3 formats, distinguishes system acceptance from verified bit-perfect output, and automatically bypasses software DSP in strict mode without changing saved effect settings.
+
+### Fixed
+- **Playback service startup**: guarded late-initialized player access during service startup and asynchronous routing updates, fixing a cold-start crash.
+- **Local lyric decoding**: fixed decoding of local LRC files using non-UTF-8 legacy encodings (including GB18030/Shift_JIS/Big5).
+- **Audio output reporting**: output mode copy now matches the implemented behavior, fallback reasons are shown explicitly, and missing Simplified/Traditional Chinese output strings were added.
+
 ## [5.7.521.1434] - 2026-12-09
 
 ### What's New
@@ -646,4 +661,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added ability to share tracks from all song overflow menus
 * Fixed: all playlists missing in latest beta build  #437
 * Updated dependencies
-

@@ -254,6 +254,48 @@ object PlaylistSerializer {
         return matched
     }
 
+    /** Per-entry resolution outcome used when playlist import must keep unmatched tracks. */
+    sealed interface ResolvedEntry {
+        data class Matched(val song: Song) : ResolvedEntry
+        data class Duplicate(val songId: String) : ResolvedEntry
+        object Unmatched : ResolvedEntry
+    }
+
+    /**
+     * Same matching as [resolveEntries] but returns one result per parsed entry,
+     * so callers (M3U sync/import) can persist unmatched entries as stale
+     * snapshot rows and skip entries whose song was already added.
+     */
+    fun resolveEntriesWithStatus(
+        entries: List<ParsedTrackEntry>,
+        availableSongs: List<Song>,
+        extraFilePaths: Map<String, Song> = emptyMap(),
+        baseDirectory: String? = null
+    ): List<ResolvedEntry> {
+        if (entries.isEmpty()) return emptyList()
+        if (availableSongs.isEmpty()) return entries.map { ResolvedEntry.Unmatched }
+        val index = BackupSongResolver.SongIndex(availableSongs, extraFilePaths)
+        val seenIds = HashSet<String>()
+        return entries.map { entry ->
+            val hit = index.resolve(
+                BackupSongResolver.ResolutionQuery(
+                    uri = entry.location,
+                    filePath = entry.location,
+                    title = entry.title,
+                    artist = entry.artist,
+                    album = entry.album,
+                    durationMs = entry.durationMs,
+                    baseDirectory = baseDirectory
+                )
+            )
+            when {
+                hit == null -> ResolvedEntry.Unmatched
+                seenIds.add(hit.id) -> ResolvedEntry.Matched(hit)
+                else -> ResolvedEntry.Duplicate(hit.id)
+            }
+        }
+    }
+
     private fun parseSecureXml(xmlContent: String): org.w3c.dom.Document {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = false

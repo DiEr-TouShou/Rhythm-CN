@@ -22,6 +22,7 @@ import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
 import chromahub.rhythm.app.shared.presentation.components.icons.MaterialSymbolIcon
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.util.StoragePathUtils
+import chromahub.rhythm.app.infrastructure.audio.cue.CueLibraryRegistry
 
 import android.app.Activity
 import android.content.ClipData
@@ -236,7 +237,7 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                     val fullPath = StoragePathUtils.getPathFromTreeUri(context, uri)
                     if (!fullPath.isNullOrBlank()) {
                         val folderName = File(fullPath).name.ifEmpty { fullPath }
-                        if (currentMode == MediaScanMode.BLACKLIST) {
+                        if (appSettings.mediaScanMode.value == MediaScanMode.BLACKLIST) {
                             appSettings.addFolderToBlacklist(fullPath)
                             Toast.makeText(
                                 context,
@@ -245,6 +246,9 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                             ).show()
                         } else {
                             appSettings.addFolderToWhitelist(fullPath)
+                            // The whitelist stores a display path, but CUE discovery
+                            // needs the persisted SAF tree on scoped storage.
+                            CueLibraryRegistry.addTreeUri(context, uri)
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.folder_whitelisted_success, folderName),
@@ -266,6 +270,43 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                         Toast.LENGTH_SHORT
                     ).show()
                 }
+            }
+        }
+    }
+
+    // CUE/CD image folder registry (persisted SAF tree URIs). Kept separate from the
+    // blacklist/whitelist folder picker above because these folders are always scanned
+    // for .cue + raw CDDA .bin pairs regardless of the scan mode.
+    var cueTreeUris by remember { mutableStateOf(CueLibraryRegistry.getTreeUris(context)) }
+
+    val cueFolderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (e: Exception) {
+                Log.w("MediaScanSettingsScreen", "Failed to take CUE persistable URI permission", e)
+            }
+            try {
+                CueLibraryRegistry.addTreeUri(context, uri)
+                cueTreeUris = CueLibraryRegistry.getTreeUris(context)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.cue_folder_added),
+                    Toast.LENGTH_SHORT
+                ).show()
+                musicViewModel.refreshLibrary(showMediaScanLoader = false)
+            } catch (e: Exception) {
+                Log.w("MediaScanSettingsScreen", "Failed to register CUE folder", e)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.cue_folder_add_failed),
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
@@ -581,6 +622,58 @@ fun MediaScanSettingsScreen(onBackClick: () -> Unit) {
                         containerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 }
+            }
+
+            // CUE/CD image folders: SAF tree URIs persisted in CueLibraryRegistry and read
+            // by MediaScanEngine for virtual tracks; independent of the scan mode above.
+            item {
+                val cueItems = buildList {
+                    add(
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = haptic,
+                            item = SettingItem(
+                                icon = RhythmIcons.Add,
+                                title = context.getString(R.string.cue_add_folder),
+                                description = context.getString(R.string.cue_add_folder_desc, cueTreeUris.size),
+                                onClick = {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    try {
+                                        cueFolderPickerLauncher.launch(null)
+                                    } catch (e: ActivityNotFoundException) {
+                                        Toast.makeText(context, context.getString(R.string.error_no_document_app), Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            )
+                        )
+                    )
+                    if (cueTreeUris.isNotEmpty()) {
+                        add(
+                            toMaterial3SettingsItem(
+                                context = context,
+                                hapticFeedback = haptic,
+                                item = SettingItem(
+                                    icon = MaterialSymbolIcon("clear"),
+                                    title = context.getString(R.string.cue_clear_folders),
+                                    description = context.getString(R.string.cue_clear_folders_desc, cueTreeUris.size),
+                                    onClick = {
+                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                        CueLibraryRegistry.clearTreeUris(context)
+                                        CueLibraryRegistry.clearTracks(context)
+                                        cueTreeUris = CueLibraryRegistry.getTreeUris(context)
+                                        musicViewModel.refreshLibrary(showMediaScanLoader = false)
+                                        Toast.makeText(context, context.getString(R.string.cue_folders_cleared), Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            )
+                        )
+                    }
+                }
+                Material3SettingsGroup(
+                    title = context.getString(R.string.cue_section_title),
+                    items = cueItems,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
             }
 
             // Quick Tips Card

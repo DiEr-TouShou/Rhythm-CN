@@ -5120,7 +5120,7 @@ class MusicRepository(context: Context) {
                         val lyricFile = File(directory, customLrcName)
                         if (lyricFile.exists() && lyricFile.canRead()) {
                             val ext = lyricFile.extension.lowercase()
-                            val content = lyricFile.readText()
+                            val content = LrcUtils.decodeLyricsBytes(lyricFile.readBytes())
                             val parsed = parseLocalLyricsFile(content, ext)
                             if (parsed != null) return parsed
                         }
@@ -5130,7 +5130,7 @@ class MusicRepository(context: Context) {
                     for (ext in extensions) {
                         val lyricFile = File(directory, "$songNameWithoutExt.$ext")
                         if (lyricFile.exists() && lyricFile.canRead()) {
-                            val content = lyricFile.readText()
+                            val content = LrcUtils.decodeLyricsBytes(lyricFile.readBytes())
                             val parsed = parseLocalLyricsFile(content, ext)
                             if (parsed != null) return parsed
                         }
@@ -5151,7 +5151,7 @@ class MusicRepository(context: Context) {
                         for (ext in extensions) {
                             val lyricFile = File(directory, "$candidate.$ext")
                             if (lyricFile.exists() && lyricFile.canRead()) {
-                                val content = lyricFile.readText()
+                                val content = LrcUtils.decodeLyricsBytes(lyricFile.readBytes())
                                 val parsed = parseLocalLyricsFile(content, ext)
                                 if (parsed != null) return parsed
                             }
@@ -6062,7 +6062,9 @@ class MusicRepository(context: Context) {
                 roomDb.withTransaction {
                     songDao.deleteByIds(listOf(song.id))
                     roomDb.songArtistDao().deleteBySongId(song.id)
-                    roomDb.playlistDao().deleteSongFromAllPlaylists(song.id)
+                    // Playlist entries are intentionally decoupled from songs.id: keep the
+                    // playlist_songs row and its playlist_track_snapshots record so the entry
+                    // survives as a repairable "stale" item (rematch after file move/restore).
                 }
                 clearInMemoryCaches()
                 Log.d(TAG, "Successfully deleted song ${song.title} from database")
@@ -6722,11 +6724,11 @@ class MusicRepository(context: Context) {
                 }
                 val nameLower = file.nameWithoutExtension.lowercase()
                 if (nameLower == "albumart") score += 24
-                else if (nameLower == "cover") score += 20
+                else if (nameLower == "cover" || nameLower == "front" || nameLower == "封面") score += 20
                 else if (nameLower.startsWith("albumart")) score += 16
-                else if (nameLower.startsWith("cover")) score += 12
+                else if (nameLower.startsWith("cover") || nameLower.startsWith("front") || nameLower.startsWith("封面")) score += 12
                 else if (nameLower.contains("albumart")) score += 8
-                else if (nameLower.contains("cover")) score += 4
+                else if (nameLower.contains("cover") || nameLower.contains("front")) score += 4
                 if (bestScore < score) {
                     bestScore = score
                     bestFile = file

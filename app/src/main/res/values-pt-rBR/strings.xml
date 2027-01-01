@@ -2962,10 +2962,11 @@
     <string name="settings_audio_routing_mode_desc">Configure o roteamento de fluxo e a saída DAC bit-perfect</string>
     <string name="audio_routing_default">Padrão (Sistema)</string>
     <string name="audio_routing_default_desc">Roteamento e mixagem de áudio padrão do sistema Android.</string>
-    <string name="audio_routing_app">Bit-Perfect (DAC direto)</string>
-    <string name="audio_routing_app_desc">Roteamento direto bit-perfect para o DAC sem reamostragem do SO ou DSP.</string>
+    <string name="audio_routing_app">Bit-Perfect USB (sistema)</string>
+    <string name="audio_routing_app_desc">Solicita o mixer USB bit-perfect do Android e mostra fallback quando não há suporte.</string>
     <string name="audio_routing_system">Sistema Forçado</string>
     <string name="audio_routing_system_desc">Força o roteamento de áudio padrão da plataforma.</string>
+    <string name="audio_routing_bit_perfect_disabled_title">Desativado</string>
     <string name="audio_routing_bit_perfect_disabled_effect">Desativado (Modo Bit-Perfect ativo)</string>
     <string name="settings_expressive_colors">Paleta de Cores Expressiva</string>
     <string name="settings_expressive_colors_desc">Adiciona profundidade tonal rica e contraste de superfície aos controles da IU</string>

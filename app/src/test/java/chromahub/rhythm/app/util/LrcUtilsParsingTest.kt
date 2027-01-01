@@ -70,6 +70,10 @@ class LrcUtilsParsingTest {
         if (gb18030 != null) {
             val cjkBytes = "[00:02.00]".toByteArray(Charsets.US_ASCII) + "你好".toByteArray(gb18030)
             assertEquals("[00:02.00]你好", LrcUtils.decodeLyricsBytes(cjkBytes))
+
+            // GBK/GB18030 lyric files can mix Chinese metadata with Japanese kana and kanji.
+            val mixed = "[ar:米津玄師 (よねづ けんし)]\n[00:29.99]いつもどおりの通り独り"
+            assertEquals(mixed, LrcUtils.decodeLyricsBytes(mixed.toByteArray(gb18030)))
         }
     }
 }

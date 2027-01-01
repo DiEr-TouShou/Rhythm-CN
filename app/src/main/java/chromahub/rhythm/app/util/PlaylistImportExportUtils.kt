@@ -11,6 +11,9 @@ import android.os.Environment
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import chromahub.rhythm.app.core.domain.backup.BackupSongResolver
+import chromahub.rhythm.app.features.local.data.database.entity.PlaylistTrackSnapshotEntity
+import chromahub.rhythm.app.features.local.data.playlist.PlaylistTrackDraft
+import chromahub.rhythm.app.features.local.data.playlist.PlaylistTrackMatcher
 import chromahub.rhythm.app.shared.data.model.Playlist
 import chromahub.rhythm.app.shared.data.model.Song
 import com.google.gson.Gson
@@ -24,6 +27,21 @@ import java.util.*
 
 // Marker exception used to signal a Rhythm backup file was selected in the single-playlist import flow
 class RhythmBackupDetectedException(val backupJson: String) : Exception("Rhythm backup file detected")
+
+/**
+ * Result of importing one playlist.
+ *
+ * [drafts] is populated for M3U/PLS/XSPF/WPL imports so the caller can write
+ * both matched tracks and unmatched snapshot entries into Room in one step.
+ * JSON playlist imports keep using the normal playlist save path.
+ */
+data class ImportedPlaylist(
+    val playlist: Playlist,
+    val drafts: List<PlaylistTrackDraft>? = null,
+    val unmatchedCount: Int = 0
+) {
+    val itemCount: Int get() = drafts?.size ?: playlist.songs.size
+}
 
 /**
  * Utility class for importing and exporting playlists in various formats
@@ -282,7 +300,7 @@ object PlaylistImportExportUtils {
         context: Context,
         uri: Uri,
         availableSongs: List<Song>
-    ): Result<Playlist> {
+    ): Result<ImportedPlaylist> {
         return try {
             val inputStream = context.contentResolver.openInputStream(uri)
                 ?: return Result.failure(IllegalArgumentException("Cannot open file"))
@@ -315,8 +333,8 @@ object PlaylistImportExportUtils {
             }
 
             val defaultName = fileName.substringBeforeLast(".")
-            val playlist = when (resolvedFormat) {
-                "json" -> importFromJson(content, availableSongs)
+            val imported = when (resolvedFormat) {
+                "json" -> ImportedPlaylist(importFromJson(content, availableSongs))
                 "m3u" -> {
                     val parsed = PlaylistSerializer.parseM3u(content)
                     buildImportedPlaylist(parsed.name ?: defaultName, parsed.entries, availableSongs, filePathMap, m3uDirectory)
@@ -335,9 +353,13 @@ object PlaylistImportExportUtils {
                 }
                 else -> return Result.failure(IllegalArgumentException("Unsupported or unrecognized file format"))
             }
-            
-            Log.d(TAG, "Successfully imported playlist '${playlist.name}' with ${playlist.songs.size} songs")
-            Result.success(playlist)
+
+            Log.d(
+                TAG,
+                "Successfully imported playlist '${imported.playlist.name}' with " +
+                    "${imported.itemCount} entries (${imported.unmatchedCount} unmatched)"
+            )
+            Result.success(imported)
         } catch (e: RhythmBackupDetectedException) {
             // Re-throw so the ViewModel can redirect to batch import
             throw e
@@ -377,20 +399,70 @@ object PlaylistImportExportUtils {
         availableSongs: List<Song>,
         filePathMap: Map<String, Song>,
         m3uDirectory: String?
-    ): Playlist {
-        val matchedSongs = PlaylistSerializer.resolveEntries(
+    ): ImportedPlaylist {
+        val resolved = PlaylistSerializer.resolveEntriesWithStatus(
             entries = entries,
             availableSongs = availableSongs,
             extraFilePaths = filePathMap,
             baseDirectory = m3uDirectory
         )
-        return Playlist(
+        val matchedSongs = ArrayList<Song>(entries.size)
+        val drafts = ArrayList<PlaylistTrackDraft>(entries.size)
+        var unmatchedCount = 0
+        entries.forEachIndexed { index, entry ->
+            when (val status = resolved.getOrNull(index)) {
+                is PlaylistSerializer.ResolvedEntry.Matched -> {
+                    val song = status.song
+                    matchedSongs += song
+                    drafts += PlaylistTrackDraft(
+                        songId = song.id,
+                        title = song.title,
+                        artist = song.artist,
+                        album = song.album,
+                        fileName = PlaylistTrackMatcher.fileNameFrom(entry.location),
+                        filePath = entry.location,
+                        uri = song.uri.toString(),
+                        durationMs = song.duration
+                    )
+                }
+                is PlaylistSerializer.ResolvedEntry.Unmatched -> {
+                    val (artist, title) = splitEntryArtistTitle(entry.artist, entry.title)
+                    drafts += PlaylistTrackDraft(
+                        songId = PlaylistTrackSnapshotEntity.SYNTHETIC_SONG_ID_PREFIX + UUID.randomUUID().toString(),
+                        title = title,
+                        artist = artist,
+                        album = entry.album,
+                        fileName = PlaylistTrackMatcher.fileNameFrom(entry.location),
+                        filePath = entry.location,
+                        uri = entry.location,
+                        durationMs = entry.durationMs
+                    )
+                    unmatchedCount++
+                }
+                // A repeated entry for a song already added earlier in this file.
+                is PlaylistSerializer.ResolvedEntry.Duplicate -> Unit
+                null -> Unit
+            }
+        }
+        val playlist = Playlist(
             id = System.currentTimeMillis().toString(),
             name = name,
             songs = matchedSongs,
             dateCreated = System.currentTimeMillis(),
             dateModified = System.currentTimeMillis()
         )
+        return ImportedPlaylist(playlist, drafts, unmatchedCount)
+    }
+
+    private fun splitEntryArtistTitle(artist: String, title: String): Pair<String, String> {
+        if (artist.isNotBlank()) return artist.trim() to title.trim()
+        val separator = title.indexOf(" - ")
+        if (separator > 0) {
+            val left = title.substring(0, separator).trim()
+            val right = title.substring(separator + 3).trim()
+            if (left.isNotEmpty() && right.isNotEmpty()) return left to right
+        }
+        return "" to title.trim()
     }
 
     private fun importFromJson(content: String, availableSongs: List<Song>): Playlist {

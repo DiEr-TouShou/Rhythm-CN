@@ -221,7 +221,7 @@ fun NativeCapabilitiesSettingsScreen(
                     value = if (isOffloadSupported) "Supported (${capabilities.offloadSupportedFormats.size} formats)" else "Unsupported",
                     badge = if (isOffloadSupported) "HW DSP" else "DISABLED",
                     isHighlighted = isOffloadSupported,
-                    subtitle = if (isOffloadSupported) capabilities.offloadSupportedFormats.joinToString(", ") else "Direct DAC power saving",
+                    subtitle = if (isOffloadSupported) capabilities.offloadSupportedFormats.joinToString(", ") else "Audio offload power saving unavailable",
                     onClick = { copyToClipboard("DSP Offload", if (isOffloadSupported) capabilities.offloadSupportedFormats.joinToString(", ") else "Unsupported") }
                 )
             )

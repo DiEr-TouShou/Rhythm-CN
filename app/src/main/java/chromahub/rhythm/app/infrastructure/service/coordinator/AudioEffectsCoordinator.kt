@@ -5,6 +5,8 @@
 
 package chromahub.rhythm.app.infrastructure.service.coordinator
 
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputMode
+import chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy
 import kotlin.math.ln
 
 /**
@@ -85,12 +87,24 @@ object AudioEffectsCoordinator {
     }
 
     fun shouldAttachPlatformEqualizer(
-        audioRoutingMode: String,
+        audioRoutingMode: AudioOutputMode,
         doublePrecisionPeqEnabled: Boolean,
         equalizerEnabled: Boolean
     ): Boolean {
-        return audioRoutingMode != "app" && !doublePrecisionPeqEnabled && equalizerEnabled
+        return !ProfessionalAudioPolicy.isStrictMode(audioRoutingMode) &&
+            !doublePrecisionPeqEnabled && equalizerEnabled
     }
+
+    /** Legacy overload for callers that still hold a persisted routing value. */
+    fun shouldAttachPlatformEqualizer(
+        audioRoutingMode: String,
+        doublePrecisionPeqEnabled: Boolean,
+        equalizerEnabled: Boolean
+    ): Boolean = shouldAttachPlatformEqualizer(
+        AudioOutputMode.fromStored(audioRoutingMode),
+        doublePrecisionPeqEnabled,
+        equalizerEnabled
+    )
 
     fun resolvePlatformEqualizerAction(
         shouldAttach: Boolean,

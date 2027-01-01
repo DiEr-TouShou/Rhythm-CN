@@ -257,6 +257,10 @@ fun LyricsSettingsScreen(onBackClick: () -> Unit) {
                 chromahub.rhythm.app.shared.presentation.components.lyrics.DesktopLyricControl(status = true)
             }
 
+            item {
+                LyricsDisplayEnhancementCard()
+            }
+
             // 1. General & Behavior Settings
             item {
                 Text(
@@ -909,4 +913,3 @@ fun LyricsSettingsScreen(onBackClick: () -> Unit) {
         )
     }
 }
-

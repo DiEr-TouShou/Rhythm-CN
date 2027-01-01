@@ -113,31 +113,7 @@ object LyricsFileUtils {
     }
 
     private fun decodeLyricsText(bytes: ByteArray): String {
-        if (bytes.size >= 2) {
-            val b0 = bytes[0]
-            val b1 = bytes[1]
-            if (b0 == 0xFF.toByte() && b1 == 0xFE.toByte()) {
-                return String(bytes, Charsets.UTF_16LE)
-            }
-            if (b0 == 0xFE.toByte() && b1 == 0xFF.toByte()) {
-                return String(bytes, Charsets.UTF_16BE)
-            }
-        }
-
-        if (bytes.size >= 3) {
-            if (bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
-                return String(bytes, Charsets.UTF_8)
-            }
-        }
-
-        val utf8Text = String(bytes, Charsets.UTF_8)
-        val replacementChars = utf8Text.count { it == '\uFFFD' }
-
-        return if (replacementChars > utf8Text.length / 20) {
-            String(bytes, Charsets.ISO_8859_1)
-        } else {
-            utf8Text
-        }
+        return LrcUtils.decodeLyricsBytes(bytes)
     }
 
     private fun isLikelyBinaryContent(bytes: ByteArray): Boolean {

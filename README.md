@@ -27,7 +27,7 @@
 
 ## 当前版本
 
-最新预发行版为 **5.7.521.1434-CN-RC2.3**（版本码 575211445），安装包见 [RC2.3 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC2.3)。
+最新预发行版为 **5.7.521.1434-CN-RC3**（版本码 575211446），安装包见 [RC3 Pre-Release](https://github.com/DiEr-TouShou/Rhythm-CN/releases/tag/v5.7.521.1434-CN-RC3)。
 
 本版新增实验性的 Lyricon 歌词中继：用户阅读须知并等待 10 秒后主动开启，即可向本机兼容 Lyricon 的服务发送播放信息与同步歌词。背屏歌词卡片等显示效果需要另行安装相应服务与卡片；Rhythm CN 不包含这些组件，也不保证第三方模块的兼容性。
 

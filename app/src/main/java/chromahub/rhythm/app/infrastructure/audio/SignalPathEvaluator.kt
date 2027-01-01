@@ -5,6 +5,11 @@
 
 package chromahub.rhythm.app.infrastructure.audio
 
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputMode
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputState
+import chromahub.rhythm.app.infrastructure.audio.output.BitPerfectReadiness
+import chromahub.rhythm.app.infrastructure.audio.output.FallbackReason
+import chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy
 import kotlin.math.abs
 
 data class SignalPathCheck(
@@ -33,7 +38,9 @@ data class SignalPathInput(
     val surroundDownmixActive: Boolean,
     val floatPipelineActive: Boolean,
     val driftPpm: Double? = null,
-    val glitchCount: Long = 0L
+    val glitchCount: Long = 0L,
+    /** When present, this is the single source of truth for the professional output path. */
+    val audioOutputState: AudioOutputState? = null
 )
 
 data class SignalPathReport(
@@ -53,28 +60,40 @@ object SignalPathEvaluator {
     fun evaluate(input: SignalPathInput): SignalPathReport {
         val checks = mutableListOf<SignalPathCheck>()
         var penalty = 0
+        val output = input.audioOutputState
+        val strictRequested = output?.mode?.let { ProfessionalAudioPolicy.isStrictMode(it) } ?: input.bitPerfectRequested
+        val sourceFormat = output?.sourceFormat
+        val effective = output?.effectiveOutput
+        val sourceCodec = sourceFormat?.codec?.takeIf { it.isNotBlank() } ?: input.sourceCodec
+        val sourceRate = sourceFormat?.sampleRateHz?.takeIf { it > 0 } ?: input.sourceSampleRateHz
+        val sourceBitDepth = sourceFormat?.bitDepth?.takeIf { it > 0 } ?: input.sourceBitDepth
+        val sourceChannels = sourceFormat?.channelCount?.takeIf { it > 0 } ?: input.sourceChannels
+        val sourceLossless = sourceFormat?.isLossless ?: input.isLosslessSource
+        val sourceIsDsd = sourceFormat?.isDsd == true || output?.dsdConvertedToPcm == true
 
         val srcDetail = buildString {
-            append(input.sourceCodec.ifBlank { "PCM" })
-            if (input.sourceBitDepth > 0) append(" ${input.sourceBitDepth}-bit")
-            if (input.sourceSampleRateHz > 0) append(" / ${formatRate(input.sourceSampleRateHz)}")
-            if (input.sourceChannels > 2) append(" (${input.sourceChannels}ch)")
+            append(sourceCodec.ifBlank { "PCM" })
+            if (sourceBitDepth > 0) append(" ${sourceBitDepth}-bit")
+            if (sourceRate > 0) append(" / ${formatRate(sourceRate)}")
+            if (sourceChannels > 2) append(" (${sourceChannels}ch)")
+            if (sourceIsDsd) append(" · DSD converted to PCM")
         }
         checks += SignalPathCheck(
             stage = "Source",
             detail = srcDetail,
-            passed = input.sourceSampleRateHz > 0
+            passed = sourceRate > 0
         )
 
-        val outRate = input.outputSampleRateHz.takeIf { it > 0 } ?: input.sourceSampleRateHz
-        val resampled = input.sourceSampleRateHz > 0 && outRate != input.sourceSampleRateHz
+        val outRate = effective?.sampleRateHz?.takeIf { it > 0 } ?: input.outputSampleRateHz.takeIf { it > 0 } ?: sourceRate
+        val resampled = sourceRate > 0 && outRate != sourceRate
+        val capped = !strictRequested && input.sampleRateCapHz > 0 && sourceRate > input.sampleRateCapHz
         val rateDetail = when {
-            input.sampleRateCapHz > 0 && input.sourceSampleRateHz > input.sampleRateCapHz ->
-                "Capped ${formatRate(input.sourceSampleRateHz)} -> ${formatRate(input.sampleRateCapHz)}"
-            !resampled && input.sourceSampleRateHz > 0 ->
-                "Native ${formatRate(input.sourceSampleRateHz)}"
+            capped ->
+                "Capped ${formatRate(sourceRate)} -> ${formatRate(input.sampleRateCapHz)}"
+            !resampled && sourceRate > 0 ->
+                "Native ${formatRate(sourceRate)}"
             else ->
-                "${formatRate(input.sourceSampleRateHz)} -> ${formatRate(outRate)}"
+                "${formatRate(sourceRate)} -> ${formatRate(outRate)}"
         }
         if (resampled) penalty += 15
         checks += SignalPathCheck(
@@ -83,13 +102,20 @@ object SignalPathEvaluator {
             passed = !resampled
         )
 
-        val anyDsp = input.hasActiveEq || input.hasActiveViper || input.hasActiveOtherDsp || input.surroundDownmixActive
+        // Strict mode keeps DSP bypassed even when a USB profile request falls back to standard output.
+        val anyDsp = if (strictRequested) false
+        else input.hasActiveEq || input.hasActiveViper || input.hasActiveOtherDsp || input.surroundDownmixActive
         val dspSummary = buildList {
-            if (input.hasActiveEq) add("Parametric EQ")
-            if (input.hasActiveViper) add("ViPER FX")
-            if (input.hasActiveOtherDsp) add("Audio Effects")
-            if (input.surroundDownmixActive) add("Surround Downmix")
-            if (isEmpty()) add(if (input.floatPipelineActive) "32-bit Float" else "Direct Output")
+            if (strictRequested) {
+                val bypassed = output?.activeBypasses?.size ?: 0
+                add(if (bypassed > 0) "Strict DSP bypass ($bypassed features)" else "Strict DSP bypass")
+            } else {
+                if (input.hasActiveEq) add("Parametric EQ")
+                if (input.hasActiveViper) add("ViPER FX")
+                if (input.hasActiveOtherDsp) add("Audio Effects")
+                if (input.surroundDownmixActive) add("Surround Downmix")
+                if (isEmpty()) add(if (input.floatPipelineActive) "32-bit Float" else "Direct Output")
+            }
         }.joinToString(" + ")
         if (anyDsp) penalty += 5
         checks += SignalPathCheck(
@@ -98,7 +124,7 @@ object SignalPathEvaluator {
             passed = !anyDsp
         )
 
-        val tempoChanged = abs(input.playbackSpeed - 1f) > 0.001f
+        val tempoChanged = !strictRequested && abs(input.playbackSpeed - 1f) > 0.001f
         if (tempoChanged) penalty += 20
         checks += SignalPathCheck(
             stage = "Playback Tempo",
@@ -106,24 +132,57 @@ object SignalPathEvaluator {
             passed = !tempoChanged
         )
 
-        val bitPerfect = input.isLosslessSource &&
-            !resampled &&
-            !anyDsp &&
-            !tempoChanged &&
-            input.bitPerfectMixerActive &&
-            input.isUsbDevice
-
-        val outputDetail = when {
-            bitPerfect -> "${input.outputDeviceName} • USB Bit-Perfect Direct"
-            input.isUsbDevice && input.bitPerfectRequested -> "${input.outputDeviceName} • Mixer Fallback"
-            input.floatPipelineActive -> "${input.outputDeviceName} • 32-bit Float Output"
-            else -> "${input.outputDeviceName} • ${input.outputBitDepth.coerceAtLeast(16)}-bit Output"
+        val accepted = output?.acceptedProfile
+        val exactAccepted = if (accepted != null && sourceFormat != null) {
+            accepted.sampleRateHz == sourceFormat.sampleRateHz &&
+                accepted.channelCount == sourceFormat.channelCount &&
+                ProfessionalAudioPolicy.isLosslessEncodingMatch(
+                    sourceFormat.encoding,
+                    accepted.encoding
+                ) &&
+                accepted.encoding.isInteger &&
+                accepted.sampleRateHz > 0 &&
+                !sourceIsDsd &&
+                output.fallbackReason == FallbackReason.NONE &&
+                !output.dsdConvertedToPcm
+        } else {
+            false
         }
-        if (!bitPerfect && input.bitPerfectRequested) penalty += 15
+        val bitPerfect = if (output != null) {
+            strictRequested &&
+                output.readiness == BitPerfectReadiness.PROFILE_REQUESTED &&
+                exactAccepted &&
+                sourceLossless &&
+                !resampled &&
+                !anyDsp &&
+                !tempoChanged &&
+                output.usbDevice != null
+        } else {
+            sourceLossless &&
+                !resampled &&
+                !anyDsp &&
+                !tempoChanged &&
+                input.bitPerfectMixerActive &&
+                input.isUsbDevice
+        }
+
+        val deviceName = output?.usbDevice?.name ?: input.outputDeviceName
+        val outputDetail = when {
+            bitPerfect -> "$deviceName • USB bit-perfect (system) • ${formatRate(sourceRate)} / ${sourceBitDepth}-bit"
+            strictRequested && output != null -> buildString {
+                append(deviceName.ifBlank { "No USB output" })
+                append(" • fallback: ${output.fallbackReason.name}")
+                effective?.let { append(" • ${formatRate(it.sampleRateHz)} / ${it.bitDepth}-bit ${it.encoding.name}") }
+            }
+            strictRequested -> "$deviceName • Mixer fallback"
+            input.floatPipelineActive -> "${input.outputDeviceName} • 32-bit Float Output"
+            else -> "$deviceName • ${(effective?.bitDepth ?: input.outputBitDepth).coerceAtLeast(16)}-bit Output"
+        }
+        if (!bitPerfect && strictRequested) penalty += 15
         checks += SignalPathCheck(
             stage = "Output Stage",
             detail = outputDetail,
-            passed = bitPerfect || !input.bitPerfectRequested
+            passed = bitPerfect || !strictRequested
         )
 
         input.driftPpm?.let { ppm ->
@@ -137,13 +196,15 @@ object SignalPathEvaluator {
         }
 
         val verdictTitle = when {
-            bitPerfect -> "Bit-Perfect USB"
-            !anyDsp && !resampled && input.isLosslessSource -> "Lossless Direct"
+            bitPerfect -> "USB bit-perfect (system accepted)"
+            strictRequested -> "Standard output fallback"
+            !anyDsp && !resampled && sourceLossless -> "Lossless Direct"
             anyDsp && input.floatPipelineActive -> "Hi-Res Enhanced"
             else -> "Processed Output"
         }
         val verdictSubtitle = when {
-            bitPerfect -> "Direct USB DAC output with no audio processing"
+            bitPerfect -> "Android accepted the matching USB mixer profile; end-to-end DAC loopback is still required"
+            strictRequested && output != null -> "Strict DSP bypass remains active. ${output.fallbackReason.label}."
             anyDsp -> dspSummary
             resampled -> "Resampled to ${formatRate(outRate)}"
             else -> "Standard system audio output"

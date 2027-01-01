@@ -66,7 +66,7 @@ object UsbBitPerfectPolicy {
             C.ENCODING_PCM_16BIT -> listOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT)
             C.ENCODING_PCM_24BIT -> listOf(C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT)
             C.ENCODING_PCM_32BIT -> listOf(C.ENCODING_PCM_32BIT)
-            C.ENCODING_PCM_FLOAT -> listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT)
+            // Float samples cannot be copied bit-identically into an integer PCM container.
             else -> emptyList()
         }
         for (encoding in preference) {
@@ -84,10 +84,9 @@ object UsbBitPerfectPolicy {
     /**
      * Computes `DefaultAudioSink`'s `enableFloatOutput` flag.
      *
-     * Media3 `DefaultAudioSink` forces `ToInt16PcmAudioProcessor` whenever `enableFloatOutput` is
-     * false, truncating 24/32-bit streams down to 16-bit before [BitPerfectUsbAudioOutputProvider]
-     * can negotiate high-res USB mixers. Keeping high-res float enabled in bit-perfect routing
-     * preserves 24/32-bit fidelity while leaving 16-bit PCM untouched at native 16-bit.
+     * Strict bit-perfect routing disables float output. Integer widening is performed explicitly by
+     * [BitPerfectUsbAudioOutputProvider] against the accepted mixer profile; enabling a float
+     * pipeline would itself resample the sample representation.
      */
     fun resolveEffectiveFloatOutputForEngine(
         floatSettingEnabled: Boolean,
@@ -96,12 +95,13 @@ object UsbBitPerfectPolicy {
         requires16BitOnly: Boolean
     ): Boolean {
         if (!hiFiSupported) return false
-        return (floatSettingEnabled || isBitPerfectRouting) && (isBitPerfectRouting || !requires16BitOnly)
+        if (isBitPerfectRouting) return false
+        return floatSettingEnabled && !requires16BitOnly
     }
 
     /**
-     * Returns whether bit-perfect USB Direct output is genuinely active for telemetry/UI reporting.
-     * On API 34+, requires a confirmed [BitPerfectUsbStatus] matching [trackSampleRateHz].
+     * Legacy pure helper. New reporting must use ProfessionalAudioPolicy.isBitPerfectProfileAccepted
+     * with the coordinator's state instead of a second status source.
      */
     fun resolveVerifiedBitPerfectState(
         sdkInt: Int,

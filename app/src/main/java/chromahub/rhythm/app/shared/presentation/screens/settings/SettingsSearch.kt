@@ -702,6 +702,20 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             parentScreen = context.getString(R.string.settings_section_audio_lyrics)
         ))
         add(SearchableSettingItem(
+            id = "professional_audio_output",
+            title = context.getString(R.string.audio_output_title),
+            description = context.getString(R.string.audio_output_mode_desc),
+            keywords = listOf(
+                "professional audio", "audio output", "audio output mode", "routing", "output",
+                "usb", "usb dac", "dac", "bit perfect", "bit-perfect", "mixer", "dsp", "bypass",
+                "sample rate", "bit depth", "音訊", "音效", "專業音訊輸出", "音频", "音效", "专业音频输出",
+                "位元完美", "位完美", "取样率", "采样率", "位元深度", "位深"
+            ),
+            icon = MaterialSymbolIcon("settings_input_hdmi"),
+            route = SettingsRoutes.PROFESSIONAL_AUDIO_OUTPUT,
+            parentScreen = context.getString(R.string.settings_section_audio_lyrics)
+        ))
+        add(SearchableSettingItem(
             id = "viper4android",
             title = context.getString(R.string.settings_viper_title),
             description = context.getString(R.string.settings_viper_desc),
@@ -743,10 +757,10 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "audio_routing_mode",
             title = context.getString(R.string.settings_audio_routing_mode),
             description = context.getString(R.string.settings_audio_routing_mode_desc),
-            keywords = listOf("audio routing", "bit perfect", "dac", "usb dac", "external dac", "output routing", "hi-res", "direct dac", "system forced"),
+            keywords = listOf("audio routing", "bit perfect", "professional audio", "usb", "bit depth", "sample rate", "dac", "usb dac", "external dac", "output routing", "hi-res", "system forced", "专业音频输出", "位完美", "位深", "采样率", "bit perfect"),
             icon = RhythmIcons.Devices.Usb,
-            route = SettingsRoutes.LABS,
-            parentScreen = context.getString(R.string.settings_labs),
+            route = SettingsRoutes.PROFESSIONAL_AUDIO_OUTPUT,
+            parentScreen = context.getString(R.string.audio_output_title),
             settingKey = "audioRoutingMode"
         ))
         add(SearchableSettingItem(
@@ -3347,5 +3361,3 @@ fun SettingsSearchResults(
         }
     }
 }
-
-

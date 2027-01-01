@@ -2461,8 +2461,8 @@
     <string name="onboardingscreen_mode_streaming_desc">Jellyfin もしくは Subsonic サーバーから再生する</string>
     <string name="audio_routing_default">標準（推奨）</string>
     <string name="audio_routing_default_desc">Android に搭載されている仕組みで音源を出力します</string>
-    <string name="audio_routing_app">外部DAC による出力（高音質）</string>
-    <string name="audio_routing_app_desc">DAC 側で音源を出力します</string>
+    <string name="audio_routing_app">USB ビットパーフェクト（システム）</string>
+    <string name="audio_routing_app_desc">Android のシステム USB ビットパーフェクトミキサーを要求し、非対応時はフォールバックを表示します。</string>
     <string name="audio_routing_system">システム（互換性）</string>
     <string name="audio_routing_system_desc">Android に搭載されている仕組みで強制的に出力します。</string>
     <string name="expressiveplayerscreen_artwork_auto_fetched">ジャケット画像が見つかりました</string>

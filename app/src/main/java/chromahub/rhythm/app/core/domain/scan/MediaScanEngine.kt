@@ -31,6 +31,8 @@ import java.io.File
 import androidx.core.net.toUri
 import androidx.core.content.edit
 import chromahub.rhythm.app.infrastructure.provider.RhythmAlbumArtProvider
+import chromahub.rhythm.app.infrastructure.audio.cue.CueImageScanner
+import chromahub.rhythm.app.infrastructure.audio.cue.CueLibraryRegistry
 import chromahub.rhythm.app.util.StoragePathUtils
 import java.util.Locale
 
@@ -93,13 +95,49 @@ class MediaScanEngine(
 
         if (mediaScanMode == MediaScanMode.WHITELIST && whitelistedFolders.isEmpty() && whitelistedSongs.isEmpty()) {
             Log.d(TAG, "Whitelist mode active with no whitelisted folders or songs; skipping MediaStore scan")
+            val cueSongs = scanCueSongs()
+            val existingCueIds = allExistingSongs
+                .filter { CueLibraryRegistry.isCueUri(it.uri) }
+                .map { it.id }
             database.withTransaction {
                 if (forceRefresh) {
-                    database.songDao().replaceAll(emptyList())
+                    database.songDao().replaceAll(cueSongs)
+                } else {
+                    // Reconcile virtual CUE tracks even without a forced refresh so removed
+                    // folders/images do not leave stale rows behind.
+                    if (existingCueIds.isNotEmpty()) {
+                        database.songDao().deleteByIds(existingCueIds)
+                    }
+                    if (cueSongs.isNotEmpty()) {
+                        database.songDao().upsertAll(cueSongs)
+                    }
                 }
             }
-            _scanProgress.value = ScanProgress(0, 0, ScanPhase.Complete, 0)
-            return@withContext emptyList()
+            _scanProgress.value = ScanProgress(cueSongs.size, cueSongs.size, ScanPhase.Complete, 0)
+            return@withContext cueSongs.map { entity ->
+                Song(
+                    id = entity.id,
+                    title = entity.title,
+                    artist = entity.artist,
+                    album = entity.album,
+                    albumId = entity.albumId,
+                    duration = entity.duration,
+                    uri = (entity.uri).toUri(),
+                    artworkUri = entity.artworkUri?.let { (it).toUri() },
+                    trackNumber = entity.trackNumber,
+                    year = entity.year,
+                    genre = entity.genre,
+                    dateAdded = entity.dateAdded,
+                    dateModified = entity.dateModified,
+                    albumArtist = entity.albumArtist,
+                    bitrate = entity.bitrate,
+                    sampleRate = entity.sampleRate,
+                    channels = entity.channels,
+                    codec = entity.codec,
+                    discNumber = entity.discNumber,
+                    path = entity.path
+                )
+            }
         }
 
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -425,6 +463,12 @@ class MediaScanEngine(
                 scannedSongs.addAll(unindexedSongs)
             }
 
+            // Virtual tracks from CUE/CD images: persisted SAF trees are always honoured,
+            // and whitelisted folders are probed best-effort when directly readable.
+            val cueSongs = scanCueSongs()
+            excludeCueImageContainers(scannedSongs)
+            scannedSongs.addAll(cueSongs)
+
             dateAddedResolver.flush()
 
             // Sync with Room DB atomically
@@ -509,6 +553,68 @@ class MediaScanEngine(
             _scanProgress.value = ScanProgress(0, 0, ScanPhase.Error, 0)
             emptyList()
         }
+    }
+
+    /**
+     * Discovers CUE/CD images (SAF tree URIs from the CUE library registry plus directly
+     * readable whitelisted folders) and returns them as virtual [SongEntity] rows.
+     * Never fails the surrounding library scan.
+     */
+    private fun scanCueSongs(): List<SongEntity> {
+        return try {
+            val virtualSongs = CueImageScanner.scan(context, appSettings.whitelistedFolders.value)
+            if (virtualSongs.isNotEmpty()) {
+                Log.d(TAG, "CUE scan discovered ${virtualSongs.size} virtual tracks")
+            }
+            virtualSongs
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "CUE scan failed; continuing without virtual tracks", e)
+            emptyList()
+        }
+    }
+
+    /**
+     * A WAVE file referenced by a CUE sheet is also a normal MediaStore audio item.
+     * Hide that whole-image item so the library shows only the split virtual tracks.
+     */
+    private fun excludeCueImageContainers(songs: MutableList<SongEntity>) {
+        if (songs.isEmpty()) return
+        val imagePaths = try {
+            CueLibraryRegistry.getAllTracks(context)
+                .values
+                .asSequence()
+                .mapNotNull { it.imagePath }
+                .map { normalizeMediaPath(it) }
+                .toSet()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read CUE image paths for deduplication", e)
+            emptySet()
+        }
+        if (imagePaths.isEmpty()) return
+        songs.removeAll { entity ->
+            entity.path?.let { normalizeMediaPath(it) in imagePaths } == true
+        }
+    }
+
+    private fun normalizeMediaPath(path: String): String {
+        var normalized = path.trim().replace('\\', '/')
+        if (normalized.startsWith("file://")) {
+            normalized = try {
+                Uri.parse(normalized).path ?: normalized
+            } catch (_: Exception) {
+                normalized
+            }
+        }
+        normalized = when {
+            normalized.startsWith("/sdcard/") ->
+                "/storage/emulated/0/" + normalized.removePrefix("/sdcard/")
+            normalized.startsWith("/mnt/sdcard/") ->
+                "/storage/emulated/0/" + normalized.removePrefix("/mnt/sdcard/")
+            else -> normalized
+        }
+        return normalized.trimEnd('/').lowercase(java.util.Locale.ROOT)
     }
 
     private fun scanWhitelistedFoldersOnDisk(

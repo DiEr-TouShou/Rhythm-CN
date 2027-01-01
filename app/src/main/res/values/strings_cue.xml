@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings for CUE/CD image (raw CDDA BIN + CUE) support.
+  Kept in a dedicated file with the `cue_` prefix so the main strings.xml is untouched.
+-->
+<resources>
+    <string name="cue_section_title">CUE/CD 映像</string>
+    <string name="cue_add_folder">添加 CUE/CD 映像文件夹</string>
+    <string name="cue_add_folder_desc">通过系统文件夹授权访问，读取其中的 .cue 与 BIN/CUE 光盘映像；已添加 %1$d 个文件夹</string>
+    <string name="cue_clear_folders">移除全部 CUE/CD 映像文件夹</string>
+    <string name="cue_clear_folders_desc">已添加 %1$d 个文件夹；移除后不再扫描这些光盘映像</string>
+    <string name="cue_folder_added">已添加 CUE/CD 映像文件夹，正在刷新媒体库…</string>
+    <string name="cue_folder_add_failed">无法添加 CUE/CD 映像文件夹</string>
+    <string name="cue_folders_cleared">已移除全部 CUE/CD 映像文件夹</string>
+</resources>

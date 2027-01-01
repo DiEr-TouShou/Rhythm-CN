@@ -78,7 +78,7 @@ fun RhythmHapticsSettingsScreen(
     val muteOnExternal by playbackPrefs.musicHapticsMuteOnExternal.collectAsState()
     val useSystemGenerator by playbackPrefs.musicHapticsUseSystemGenerator.collectAsState()
     val audioRoutingMode by appSettings.audioRoutingMode.collectAsState()
-    val isBitPerfect = audioRoutingMode == "app"
+    val isBitPerfect = chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy.isStrictMode(audioRoutingMode)
 
     val selectedMode = remember(modeName) {
         MusicHapticsMode.entries.firstOrNull { it.name == modeName } ?: MusicHapticsMode.BASS_AND_BEATS
@@ -127,7 +127,7 @@ fun RhythmHapticsSettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = when {
-                                isBitPerfect -> "Disabled (Bit-Perfect)"
+                                isBitPerfect -> stringResource(R.string.audio_routing_bit_perfect_disabled_title)
                                 else -> stringResource(if (enabled) R.string.status_active else R.string.status_disabled)
                             },
                             style = MaterialTheme.typography.titleLarge,

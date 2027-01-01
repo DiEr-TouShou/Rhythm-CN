@@ -19,10 +19,13 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.wav.WavExtractor
 import chromahub.rhythm.app.BuildConfig
 import chromahub.rhythm.app.features.streaming.data.provider.UserTrustManager
 import chromahub.rhythm.app.features.streaming.di.StreamingMusicModule
 import chromahub.rhythm.app.infrastructure.audio.codec.AiffMedia3Extractor
+import chromahub.rhythm.app.infrastructure.audio.cue.CueLibraryRegistry
+import chromahub.rhythm.app.infrastructure.audio.cue.CueRoutingDataSource
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 
@@ -53,9 +56,15 @@ object RhythmMediaDataSourceFactory {
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
         val baseDataSourceFactory = DefaultDataSource.Factory(appContext, cacheDataSourceFactory)
+        // rhythm-cue:// virtual tracks are served by CueWavDataSource (a synthetic WAV stream
+        // over raw CDDA PCM bytes); every other scheme keeps the regular Media3 chain.
+        val routedDataSourceFactory = object : DataSource.Factory {
+            override fun createDataSource(): DataSource =
+                CueRoutingDataSource(appContext, baseDataSourceFactory)
+        }
 
         return ResolvingDataSource.Factory(
-            baseDataSourceFactory,
+            routedDataSourceFactory,
             object : ResolvingDataSource.Resolver {
                 override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
                     if (dataSpec.uri.scheme == "streaming") {
@@ -92,10 +101,19 @@ object RhythmMediaDataSourceFactory {
             override fun createExtractors(
                 uri: android.net.Uri,
                 responseHeaders: Map<String, List<String>>
-            ): Array<Extractor> =
-                baseExtractors.createExtractors(uri, responseHeaders) +
+            ): Array<Extractor> {
+                if (CueLibraryRegistry.isCueUri(uri.toString())) {
+                    // Virtual WAV stream: make sure Media3's WavExtractor sniffs it first,
+                    // ahead of every default extractor attempting to identify the stream.
+                    return arrayOf<Extractor>(WavExtractor()) +
+                        baseExtractors.createExtractors(uri, responseHeaders) +
+                        AiffMedia3Extractor() +
+                        chromahub.rhythm.app.infrastructure.audio.codec.DsdMedia3Extractor()
+                }
+                return baseExtractors.createExtractors(uri, responseHeaders) +
                     AiffMedia3Extractor() +
                     chromahub.rhythm.app.infrastructure.audio.codec.DsdMedia3Extractor()
+            }
         }
         return DefaultMediaSourceFactory(context.applicationContext, extractorsFactory)
             .setDataSourceFactory(createResolvingDataSourceFactory(context))

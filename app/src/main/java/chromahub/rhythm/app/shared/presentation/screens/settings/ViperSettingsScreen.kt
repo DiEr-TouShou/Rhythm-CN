@@ -158,6 +158,40 @@ fun ViperSettingsScreen(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val isTablet = windowScreenWidthDp() >= 600
+    val appSettings = remember { chromahub.rhythm.app.shared.data.model.AppSettings.getInstance(context) }
+    val audioRoutingMode by appSettings.audioRoutingMode.collectAsState()
+    val isStrictBitPerfect = chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy.isStrictMode(audioRoutingMode)
+
+    if (isStrictBitPerfect) {
+        CollapsibleHeaderScreen(
+            title = stringResource(R.string.settings_viper_title),
+            showBackButton = true,
+            onBackClick = onBackClick
+        ) { modifier ->
+            Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(horizontal = 24.dp, vertical = 20.dp)
+            ) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.audio_output_strict_bypass_notice),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                }
+            }
+        }
+        return
+    }
 
     val viperRepo = remember { ViperSettingsRepository.getInstance(context) }
     val viperConfig by viperRepo.configFlow.collectAsState()

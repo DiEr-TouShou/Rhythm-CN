@@ -60,6 +60,7 @@ class AudioHeaderInspectorTest {
         assertEquals(48_000, inspected?.sampleRateHz)
         assertEquals(32, inspected?.bitDepth)
         assertEquals(2, inspected?.channelCount)
+        assertTrue(inspected?.isFloat == true)
     }
 
     @Test

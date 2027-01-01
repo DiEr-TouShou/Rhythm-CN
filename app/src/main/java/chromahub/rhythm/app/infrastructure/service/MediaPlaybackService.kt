@@ -10,6 +10,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContentUris
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.app.ServiceCompat
 import android.media.AudioDeviceInfo
@@ -17,13 +19,16 @@ import android.media.AudioManager
 import android.media.AudioMixerAttributes
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Timeline
 import androidx.media3.common.Player
@@ -45,6 +50,20 @@ import androidx.media3.session.SessionResult
 import chromahub.rhythm.app.RhythmApplication
 import chromahub.rhythm.app.activities.MainActivity
 import chromahub.rhythm.app.infrastructure.audio.usb.BitPerfectUsbAudioOutputProvider
+import chromahub.rhythm.app.infrastructure.audio.output.AndroidAudioOutputBackend
+import chromahub.rhythm.app.infrastructure.audio.output.AudioDeviceSummary
+import chromahub.rhythm.app.infrastructure.audio.output.AudioEncoding
+import chromahub.rhythm.app.infrastructure.audio.output.AudioFormatSummary
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputCoordinator
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputMode
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputRequest
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputState
+import chromahub.rhythm.app.infrastructure.audio.output.AudioSinkTelemetry
+import chromahub.rhythm.app.infrastructure.audio.output.AudioSourceClassifier
+import chromahub.rhythm.app.infrastructure.audio.output.BitPerfectReadiness
+import chromahub.rhythm.app.infrastructure.audio.output.DspFeature
+import chromahub.rhythm.app.infrastructure.audio.output.FallbackReason
+import chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy
 import chromahub.rhythm.app.infrastructure.audio.usb.UsbBitPerfectPolicy
 import chromahub.rhythm.app.infrastructure.audio.usb.UsbMixerCandidate
 import chromahub.rhythm.app.shared.data.model.AppSettings
@@ -87,12 +106,19 @@ import chromahub.rhythm.app.activities.RhythmGuardTimeoutActivity
 import androidx.core.net.toUri
 import chromahub.rhythm.app.shared.data.model.PlaybackQualityInfo
 import chromahub.rhythm.app.util.AudioQualityDetector
+import chromahub.rhythm.app.util.AudioHeaderInspector
 import chromahub.rhythm.app.util.diagnostics.SessionMarker
+import chromahub.rhythm.app.util.LyricLine
+import chromahub.rhythm.app.util.LyricsDisplayPipeline
+import chromahub.rhythm.app.util.LyricsDisplayRules
+import chromahub.rhythm.app.util.LyricsDisplaySettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import java.io.File
+import java.io.FileInputStream
 
 @OptIn(UnstableApi::class)
 class MediaPlaybackService : MediaLibraryService(), Player.Listener {
@@ -126,6 +152,7 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
     
     // Rhythm player engine (dual-player crossfade) and transition controller
     private lateinit var rhythmPlayerEngine: RhythmPlayerEngine
+    private var audioOutputCoordinator: AudioOutputCoordinator? = null
     private lateinit var transitionController: TransitionController
     
     // Sleep Timer functionality
@@ -158,6 +185,14 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
     private var audioDeviceCallbackHandler: android.os.Handler? = null
     private var playerSwapListener: ((Player) -> Unit)? = null
     private var forwardingPlayerRef: ServiceForwardingPlayer? = null
+
+    /**
+     * Whole-track source metadata used by the output coordinator. Media3 configures the
+     * audio sink on its playback thread, where any read of [Player] throws. Keep a snapshot
+     * updated on the main thread so the sink path never touches the Player.
+     */
+    @Volatile
+    private var professionalSourceSong: Song? = null
     private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
     
     private var virtualizerStrength: Short = 0 // Store strength for virtualizer
@@ -234,9 +269,24 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
     var currentPlainLyricsLines: List<String> = emptyList()
     var currentLyricIndex: Int = -1
 
+    // Raw payload received from the UI process (never modified). The currentLyric* arrays above
+    // are display-layer snapshots produced from these by applyLyricDisplayRules().
+    private var rawSourceLyricTexts: List<String> = emptyList()
+    private var rawSourceLyricTranslations: List<String> = emptyList()
+    private var rawSourceLyricRomanizations: List<String> = emptyList()
+    private var rawSourceLyricTimestamps: LongArray = longArrayOf()
+    private var rawSourcePlainLyricsLines: List<String> = emptyList()
+
+    // Raw source line index -> displayed line index. A dropped source line maps to the nearest
+    // preceding displayed line (or -1 when none precedes it), so timeline highlighting never
+    // points past the filtered list.
+    private var rawToDisplayLyricIndex: IntArray = intArrayOf()
+    private var currentRawLyricIndex: Int = -1
+
     private fun getProcessedLyricTexts(): List<String> {
         val showTranslation = appSettings.showLyricsTranslation.value
         val showRomanization = appSettings.showLyricsRomanization.value
+        val displayRules = LyricsDisplaySettings.getInstance(applicationContext).rules.value
         
         return currentLyricTexts.mapIndexed { index, text ->
             val translation = currentLyricTranslations.getOrNull(index)
@@ -248,12 +298,79 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
                     append("\n")
                     append(translation)
                 }
-                if (showRomanization && !romanization.isNullOrBlank()) {
+                if (LyricsDisplayPipeline.shouldShowRomanization(text, romanization, showRomanization, displayRules)) {
                     append("\n")
                     append(romanization)
                 }
             }
         }
+    }
+
+    /**
+     * Rebuilds the display-only lyric arrays from the raw payload under [rules]. Source arrays are
+     * untouched; only the currentLyric* display snapshots are replaced.
+     */
+    private fun applyLyricDisplayRules(rules: LyricsDisplayRules) {
+        if (rawSourceLyricTexts.isEmpty()) {
+            currentLyricTexts = emptyList()
+            currentLyricTranslations = emptyList()
+            currentLyricRomanizations = emptyList()
+            currentLyricTimestamps = longArrayOf()
+            rawToDisplayLyricIndex = intArrayOf()
+            currentLyricIndex = -1
+            return
+        }
+        val texts = ArrayList<String>(rawSourceLyricTexts.size)
+        val translations = ArrayList<String>(rawSourceLyricTexts.size)
+        val romanizations = ArrayList<String>(rawSourceLyricTexts.size)
+        val timestamps = ArrayList<Long>(rawSourceLyricTexts.size)
+        val indexMap = IntArray(rawSourceLyricTexts.size) { -1 }
+        rawSourceLyricTexts.forEachIndexed { rawIndex, text ->
+            val sourceLine = LyricLine(
+                timestamp = rawSourceLyricTimestamps.getOrElse(rawIndex) { 0L },
+                text = text,
+                translation = rawSourceLyricTranslations.getOrNull(rawIndex)?.takeIf { it.isNotBlank() },
+                romanization = rawSourceLyricRomanizations.getOrNull(rawIndex)?.takeIf { it.isNotBlank() }
+            )
+            val displayed = LyricsDisplayPipeline.filterLyricLines(listOf(sourceLine), rules).firstOrNull()
+            if (displayed != null) {
+                texts += displayed.text
+                translations += displayed.translation.orEmpty()
+                romanizations += displayed.romanization.orEmpty()
+                timestamps += sourceLine.timestamp
+                indexMap[rawIndex] = texts.lastIndex
+            } else {
+                indexMap[rawIndex] = texts.lastIndex
+            }
+        }
+        currentLyricTexts = texts
+        currentLyricTranslations = translations
+        currentLyricRomanizations = romanizations
+        currentLyricTimestamps = timestamps.toLongArray()
+        rawToDisplayLyricIndex = indexMap
+        currentLyricIndex = if (currentRawLyricIndex in rawToDisplayLyricIndex.indices) {
+            rawToDisplayLyricIndex[currentRawLyricIndex]
+        } else {
+            -1
+        }
+    }
+
+    /** Current line for status-bar / Bluetooth lyric broadcasts after display filtering. */
+    private fun displayedActiveLyricLine(
+        rawLine: String?,
+        rawIndex: Int,
+        rules: LyricsDisplayRules
+    ): String {
+        if (rawIndex in rawToDisplayLyricIndex.indices) {
+            val displayIndex = rawToDisplayLyricIndex[rawIndex]
+            if (displayIndex in currentLyricTexts.indices) return currentLyricTexts[displayIndex]
+            if (displayIndex < 0) return ""
+        }
+        // No indexed payload available: filter the broadcast text itself line by line.
+        return LyricsDisplayPipeline.filterPlainText(rawLine.orEmpty(), rules)
+            .lineSequence()
+            .firstOrNull { it.isNotBlank() }
+            .orEmpty()
     }
 
     private fun clearLyricsState() {
@@ -263,6 +380,13 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
         currentLyricTimestamps = longArrayOf()
         currentPlainLyricsLines = emptyList()
         currentLyricIndex = -1
+        rawSourceLyricTexts = emptyList()
+        rawSourceLyricTranslations = emptyList()
+        rawSourceLyricRomanizations = emptyList()
+        rawSourceLyricTimestamps = longArrayOf()
+        rawSourcePlainLyricsLines = emptyList()
+        rawToDisplayLyricIndex = intArrayOf()
+        currentRawLyricIndex = -1
         chromahub.rhythm.app.infrastructure.widget.glance.GlanceWidgetUpdater.updateLyrics(applicationContext, emptyList(), -1)
     }
 
@@ -472,8 +596,10 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
         var instanceForWidgetAndLyricsOnly: MediaPlaybackService? = null
         private val _currentPlaybackQuality = MutableStateFlow<PlaybackQualityInfo?>(null)
         val currentPlaybackQuality: StateFlow<PlaybackQualityInfo?> = _currentPlaybackQuality.asStateFlow()
-        private val _streamHealthSnapshot = MutableStateFlow(StreamHealthSnapshot())
+    private val _streamHealthSnapshot = MutableStateFlow(StreamHealthSnapshot())
         val streamHealthSnapshot: StateFlow<StreamHealthSnapshot> = _streamHealthSnapshot.asStateFlow()
+    private val _audioOutputState = MutableStateFlow(AudioOutputState())
+    val audioOutputState: StateFlow<AudioOutputState> = _audioOutputState.asStateFlow()
         private const val TAG = "MediaPlaybackService"
         private const val NOTIFICATION_ID = 1001
         private const val CHANNEL_ID = "RhythmMediaPlayback"
@@ -499,6 +625,19 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
         
         // Intent action for initializing the service
         const val ACTION_INIT_SERVICE = "chromahub.rhythm.app.action.INIT_SERVICE"
+
+        // Re-read the current route, query the USB mixer and explain the output state again.
+        const val ACTION_REFRESH_AUDIO_OUTPUT = "chromahub.rhythm.app.action.REFRESH_AUDIO_OUTPUT"
+
+        fun refreshAudioOutput(context: Context) {
+            try {
+                context.startService(
+                    Intent(context, MediaPlaybackService::class.java).setAction(ACTION_REFRESH_AUDIO_OUTPUT)
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to request professional audio output refresh", e)
+            }
+        }
         
         // Intent actions for sleep timer
         const val ACTION_START_SLEEP_TIMER = "chromahub.rhythm.app.action.START_SLEEP_TIMER"
@@ -643,6 +782,10 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
             rhythmParametricEqProcessor = chromahub.rhythm.app.infrastructure.audio.peq.RhythmParametricEqAudioProcessor().also {
                 syncParametricEqFromSettings(it)
             }
+            // Processors are created from saved user settings, so force strict bypass before
+            // the player's first audio sink is built. Waiting for STATE_READY would let the
+            // first seconds of a strict session run through DSP.
+            syncRhythmProcessorsFromSettings()
             musicHapticsController = chromahub.rhythm.app.infrastructure.audio.haptics.MusicHapticsController(applicationContext).apply {
                 val initialMode = chromahub.rhythm.app.infrastructure.audio.haptics.MusicHapticsMode.entries
                     .firstOrNull { it.name == appSettings.playbackPrefs.musicHapticsMode.value }
@@ -673,7 +816,7 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
                     val modeName = values[2] as String
                     val muteExternal = values[3] as Boolean
                     val useSystemGenerator = values[4] as Boolean
-                    val routing = values[5] as String
+                    val routing = values[5] as AudioOutputMode
                     val mode = chromahub.rhythm.app.infrastructure.audio.haptics.MusicHapticsMode.entries
                         .firstOrNull { it.name == modeName }
                         ?: chromahub.rhythm.app.infrastructure.audio.haptics.MusicHapticsMode.BASS_AND_BEATS
@@ -683,7 +826,7 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
                         mode = mode,
                         muteOnExternalOutput = muteExternal,
                         useSystemHapticGenerator = useSystemGenerator
-                    ) to (routing == "app")
+                    ) to ProfessionalAudioPolicy.isStrictMode(routing)
                 }.collect { (cfg, bitPerfect) ->
                     musicHapticsController?.isBitPerfectActive = bitPerfect
                     musicHapticsController?.updateConfig(cfg)
@@ -1147,6 +1290,14 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         // Initialize RhythmPlayerEngine for crossfade support
         val audioRoutingMode = appSettings.audioRoutingMode.value
         Log.d(TAG, "Initializing player (routing: $audioRoutingMode)")
+        val coordinator = AudioOutputCoordinator(AndroidAudioOutputBackend(applicationContext))
+        audioOutputCoordinator = coordinator
+        serviceScope.launch {
+            coordinator.state.collect { state ->
+                _audioOutputState.value = state
+                updatePlaybackQuality()
+            }
+        }
         rhythmPlayerEngine = RhythmPlayerEngine(
             applicationContext,
             bassBoostProcessor = rhythmBassBoostProcessor,
@@ -1155,20 +1306,46 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             viperProcessor = rhythmViperProcessor,
             parametricEqProcessor = rhythmParametricEqProcessor,
             hapticsController = musicHapticsController,
-            preloadController = if (::preloadController.isInitialized) preloadController else null
+            preloadController = if (::preloadController.isInitialized) preloadController else null,
+            acceptedUsbProfile = {
+                audioOutputCoordinator?.currentState()?.acceptedProfile?.takeIf {
+                    ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)
+                }
+            },
+            sourceUsbProfile = {
+                audioOutputCoordinator?.currentState()?.sourceFormat?.takeIf {
+                    ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)
+                }
+            },
+            resolveUsbOutputState = { sampleRateHz, channelCount, pcmEncoding ->
+                resolveUsbOutputForSink(sampleRateHz, channelCount, pcmEncoding)
+            },
+            onUsbConfigurationFailed = { detail ->
+                audioOutputCoordinator?.reportSinkConfigurationFailed(detail)
+            },
+            onUsbOutputConfigured = { effective ->
+                audioOutputCoordinator?.reportSinkConfigured(effective)
+            }
         )
         rhythmPlayerEngine.initialize()
+        serviceScope.launch {
+            rhythmPlayerEngine.pipelineTelemetry.collect { telemetry ->
+                audioOutputCoordinator?.reportSinkTelemetry(
+                    AudioSinkTelemetry(
+                        inputEncoding = AudioEncoding.fromMedia3Encoding(telemetry.inputEncoding),
+                        outputEncoding = AudioEncoding.fromMedia3Encoding(telemetry.outputEncoding),
+                        sampleRateHz = telemetry.sampleRateHz,
+                        channelCount = telemetry.channelCount,
+                        floatOutputEnabled = telemetry.floatOutputEnabled,
+                        fallbackActive = telemetry.fallbackActive
+                    )
+                )
+            }
+        }
         serviceScope.launch {
             rhythmPlayerEngine.currentEngineFormat.collect {
                 applyUsbExclusiveRoutingPreference()
                 updatePlaybackQuality()
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            serviceScope.launch {
-                BitPerfectUsbAudioOutputProvider.activeStatus.collect {
-                    updatePlaybackQuality()
-                }
             }
         }
         applyUsbExclusiveRoutingPreference()
@@ -1355,6 +1532,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             }
             
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                rememberProfessionalSource(mediaItem)
                 if (
                     QueueTimelinePolicy.shouldIgnoreMetadataOnlyTransition(
                         reason = reason,
@@ -1415,7 +1593,8 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         serviceScope.launch {
             appSettings.audioRoutingMode.drop(1).collect { routingMode ->
                 applyUsbExclusiveRoutingPreference()
-                if (routingMode == "app") {
+                syncRhythmProcessorsFromSettings()
+                if (ProfessionalAudioPolicy.isStrictMode(routingMode)) {
                     Log.i(TAG, "Bit-Perfect audio routing activated: disabling audio DSP effects")
                     if (::rhythmPlayerEngine.isInitialized) {
                         rhythmPlayerEngine.applyReplayGainSettings(false)
@@ -1453,7 +1632,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             ) { enabled, _, _, _, _ ->
                 enabled
             }.collect { enabled ->
-                if (appSettings.audioRoutingMode.value != "app") {
+                if (!ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)) {
                     rhythmPlayerEngine.applyReplayGainSettings(enabled)
                 }
             }
@@ -1461,7 +1640,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
 
         serviceScope.launch {
             appSettings.skipSilenceEnabled.collect { enabled ->
-                val isBitPerfect = appSettings.audioRoutingMode.value == "app"
+                val isBitPerfect = ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)
                 if (::rhythmPlayerEngine.isInitialized) {
                     rhythmPlayerEngine.setSkipSilenceEnabled(if (isBitPerfect) false else enabled)
                 }
@@ -1504,6 +1683,20 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 appSettings.showLyricsRomanization
             ) { _, _ -> }.collect {
                 if (currentLyricTexts.isNotEmpty()) {
+                    chromahub.rhythm.app.infrastructure.widget.glance.GlanceWidgetUpdater.updateLyrics(
+                        this@MediaPlaybackService,
+                        getProcessedLyricTexts(),
+                        currentLyricIndex
+                    )
+                }
+            }
+        }
+
+        // Re-apply display-only lyric enhancement rules and refresh widget lyrics live
+        serviceScope.launch {
+            LyricsDisplaySettings.getInstance(applicationContext).rules.collect { rules ->
+                if (rawSourceLyricTexts.isNotEmpty()) {
+                    applyLyricDisplayRules(rules)
                     chromahub.rhythm.app.infrastructure.widget.glance.GlanceWidgetUpdater.updateLyrics(
                         this@MediaPlaybackService,
                         getProcessedLyricTexts(),
@@ -2158,134 +2351,232 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
     }
 
     /**
-     * Requests Android 14+ preferred mixer attributes for USB output when app routing is selected.
-     * Coordinates with [BitPerfectUsbAudioOutputProvider] using [UsbBitPerfectPolicy] and never
-     * locks a 48 kHz `firstOrNull()` fallback profile before track format negotiation completes.
+     * Collects a fresh platform snapshot and asks the sole [AudioOutputCoordinator] to reconcile
+     * the mixer transaction. No platform mixer call is made from the service.
      */
-    private fun applyUsbExclusiveRoutingPreference() {
-        if (!::rhythmPlayerEngine.isInitialized) {
-            return
+    private fun applyUsbExclusiveRoutingPreference(forceSinkRetry: Boolean = false) {
+        val coordinator = audioOutputCoordinator ?: return
+        val decision = buildUsbOutputDecision(forceSinkRetry = forceSinkRetry) ?: return
+        if (decision.request.mode == AudioOutputMode.USB_BIT_PERFECT && decision.selectedUsb != null) {
+            rhythmPlayerEngine.setPreferredAudioDevice(decision.selectedUsb)
+        } else {
+            rhythmPlayerEngine.setPreferredAudioDevice(null)
         }
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        coordinator.submit(decision.request)
+    }
+
+    private data class UsbOutputDecision(
+        val request: AudioOutputRequest,
+        val selectedUsb: AudioDeviceInfo?
+    )
+
+    private fun buildUsbOutputDecision(
+        decoderFormatOverride: Format? = null,
+        forceSinkRetry: Boolean = false
+    ): UsbOutputDecision? {
+        if (!::rhythmPlayerEngine.isInitialized || !::appSettings.isInitialized) return null
+        val mode = appSettings.audioRoutingMode.value
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         val mediaAttributes = android.media.AudioAttributes.Builder()
             .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
-
-        val routedDevices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val routedDevices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && audioManager != null) {
             runCatching { audioManager.getAudioDevicesForAttributes(mediaAttributes) }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
-        val allOutputDevices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
-        val usbOutput = UsbBitPerfectPolicy.selectUsbOutputDevice(
+        val allOutputDevices = runCatching {
+            audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.toList().orEmpty()
+        }.getOrDefault(emptyList())
+        val usbOutputs = allOutputDevices.filter { UsbBitPerfectPolicy.isUsbOutputDeviceType(it.type) }
+        val selectedUsb = UsbBitPerfectPolicy.selectUsbOutputDevice(
             routedDevices = routedDevices,
-            allOutputDevices = allOutputDevices,
+            allOutputDevices = usbOutputs,
             deviceTypeOf = { it.type }
         )
+        val routedUsb = routedDevices.firstOrNull { UsbBitPerfectPolicy.isUsbOutputDeviceType(it.type) }
+        val preferredId = routedUsb?.id ?: selectedUsb?.id
+        val trackTitle = professionalSourceSong?.title ?: runCatching {
+            if (Looper.myLooper() == Looper.getMainLooper() && ::player.isInitialized) {
+                player.currentMediaItem?.mediaMetadata?.title?.toString()
+            } else {
+                null
+            }
+        }.getOrNull()
 
-        if (appSettings.audioRoutingMode.value != "app") {
-            clearUsbPreferredMixerAttributes(audioManager, mediaAttributes)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                BitPerfectUsbAudioOutputProvider.clearActiveStatus()
-            }
-            if (::rhythmPlayerEngine.isInitialized) {
-                rhythmPlayerEngine.setPreferredAudioDevice(null)
-            }
-            return
+        val sourceFormat = buildProfessionalSourceFormat(decoderFormatOverride)
+        return UsbOutputDecision(
+            AudioOutputRequest(
+                mode = mode,
+                sdkInt = Build.VERSION.SDK_INT,
+                usbDevices = usbOutputs.map { AudioDeviceSummary(it.id, it.productName?.toString().orEmpty(), it.type) },
+                preferredUsbDeviceId = preferredId,
+                sourceFormat = sourceFormat,
+                dsdConvertedToPcm = sourceFormat?.isDsd == true,
+                trackTitle = trackTitle,
+                forceSinkRetry = forceSinkRetry
+            ),
+            selectedUsb
+        )
+    }
+
+    /**
+     * Called by the USB output provider on Media3's playback thread. Media3 enters output
+     * configuration before the service's asynchronous state observation can run, so this is the
+     * one point where the coordinator reconciles synchronously against the actual sink format.
+     */
+    private fun resolveUsbOutputForSink(
+        sampleRateHz: Int,
+        channelCount: Int,
+        pcmEncoding: Int
+    ): AudioOutputState? {
+        val coordinator = audioOutputCoordinator ?: return null
+        // Only strict USB mode needs a synchronous reconciliation before Media3 opens its sink.
+        // In the other modes there is no exclusive profile to request, so avoid replacing the
+        // published state (and its diagnostics) on every sink configuration.
+        if (!ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)) {
+            return null
         }
+        if (Looper.myLooper() == Looper.getMainLooper()) return coordinator.currentState()
+        val sinkFormat = Format.Builder()
+            .setSampleMimeType(MimeTypes.AUDIO_RAW)
+            .setSampleRate(sampleRateHz)
+            .setChannelCount(channelCount)
+            .setPcmEncoding(pcmEncoding)
+            .build()
+        val decision = buildUsbOutputDecision(sinkFormat) ?: return coordinator.currentState()
+        return coordinator.applyNow(decision.request)
+    }
 
-        if (usbOutput == null) {
-            Log.i(TAG, "App routing enabled but no USB output device is connected")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                BitPerfectUsbAudioOutputProvider.clearActiveStatus()
-            }
-            if (::rhythmPlayerEngine.isInitialized) {
-                rhythmPlayerEngine.setPreferredAudioDevice(null)
-            }
-            return
+    private fun buildProfessionalSourceFormat(decoderFormatOverride: Format? = null): AudioFormatSummary? {
+        val engineInfo = rhythmPlayerEngine.currentEngineFormat.value
+        // This method runs on Media3's playback thread while the sink is being configured.
+        // Reading Player.currentMediaItem there throws IllegalStateException, so use the
+        // main-thread-maintained snapshot below.
+        val song = professionalSourceSong
+        val songPath = song?.path ?: song?.uri?.lastPathSegment
+        val fallbackPlayerFormat = if (
+            Looper.myLooper() == Looper.getMainLooper() && ::rhythmPlayerEngine.isInitialized
+        ) {
+            (rhythmPlayerEngine.masterPlayer as? ExoPlayer)?.audioFormat
+        } else {
+            null
         }
+        val engineFormat = decoderFormatOverride
+            ?: engineInfo?.format
+            ?: fallbackPlayerFormat
+        val mimeType = engineInfo?.sourceMimeType ?: engineFormat?.sampleMimeType
 
-        rhythmPlayerEngine.setPreferredAudioDevice(usbOutput)
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            return
-        }
-
-        val currentFormat = rhythmPlayerEngine.currentEngineFormat.value?.format
-            ?: (rhythmPlayerEngine.masterPlayer as? ExoPlayer)?.audioFormat
-        if (currentFormat == null || currentFormat.sampleRate <= 0 || currentFormat.channelCount <= 0 || currentFormat.pcmEncoding == C.ENCODING_INVALID) {
-            // Defer mixer locking until track PCM format is negotiated so we never force 48 kHz early.
-            clearUsbPreferredMixerAttributesOnUsbDevices(audioManager, mediaAttributes, listOf(usbOutput))
-            return
-        }
-
-        try {
-            val supportedMixerAttributes = audioManager.getSupportedMixerAttributes(usbOutput)
-            val candidates = supportedMixerAttributes.map { mixer ->
-                UsbMixerCandidate(
-                    encoding = mixer.format.encoding,
-                    sampleRateHz = mixer.format.sampleRate,
-                    channelCount = mixer.format.channelCount,
-                    bitPerfect = mixer.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT
-                )
-            }
-            val matchedIndex = UsbBitPerfectPolicy.selectBitPerfectMixerIndex(
-                offered = candidates,
-                sampleRateHz = currentFormat.sampleRate,
-                channelCount = currentFormat.channelCount,
-                pcmEncoding = currentFormat.pcmEncoding
+        // Prefer the actual local container header. Never derive the source bit depth from the
+        // decoder output: hardware decoders can truncate high-resolution PCM and would otherwise
+        // turn a lossy path into a false "bit-perfect" report.
+        val header = inspectLocalSourceHeader(song)
+        if (header != null) {
+            return AudioSourceClassifier.fromInspectedHeader(
+                mimeType = mimeType,
+                codecName = song?.codec,
+                filePath = songPath,
+                headerCodec = header.codec,
+                headerIsLossless = header.isLossless,
+                sampleRateHz = header.sampleRateHz,
+                bitDepth = header.bitDepth,
+                channelCount = header.channelCount,
+                headerIsFloat = header.isFloat
             )
-
-            if (matchedIndex < 0) {
-                clearUsbPreferredMixerAttributesOnUsbDevices(audioManager, mediaAttributes, listOf(usbOutput))
-                Log.i(
-                    TAG,
-                    "No exact bit-perfect USB mixer matches ${currentFormat.sampleRate}Hz/${currentFormat.channelCount}ch/enc=${currentFormat.pcmEncoding}; leaving OS default"
-                )
-                return
-            }
-
-            val bitPerfectMixer = supportedMixerAttributes[matchedIndex]
-            val currentPreferred = runCatching { audioManager.getPreferredMixerAttributes(mediaAttributes, usbOutput) }.getOrNull()
-            if (currentPreferred != bitPerfectMixer) {
-                val applied = audioManager.setPreferredMixerAttributes(mediaAttributes, usbOutput, bitPerfectMixer)
-                Log.i(TAG, "Requested bit-perfect USB mixer attributes (${bitPerfectMixer.format}): applied=$applied")
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to request USB preferred mixer attributes", e)
         }
+
+        val decodedFormat = engineFormat ?: return null
+        val sampleRateHz = song?.sampleRate?.takeIf { it > 0 }
+            ?: decodedFormat.sampleRate.takeIf { it > 0 }
+            ?: return null
+        val channelCount = song?.channels?.takeIf { it > 0 }
+            ?: decodedFormat.channelCount.takeIf { it > 0 }
+            ?: return null
+        return AudioSourceClassifier.summarizeUnverifiedPcm(
+            mimeType = mimeType,
+            codecName = song?.codec,
+            filePath = songPath,
+            sampleRateHz = sampleRateHz,
+            channelCount = channelCount
+        )
     }
 
-    private fun clearUsbPreferredMixerAttributes(
-        audioManager: AudioManager,
-        mediaAttributes: android.media.AudioAttributes
-    ) {
-        if (::rhythmPlayerEngine.isInitialized) {
-            rhythmPlayerEngine.setPreferredAudioDevice(null)
+    private fun inspectLocalSourceHeader(song: Song?): AudioHeaderInspector.InspectedHeader? {
+        if (song == null) return null
+
+        // Library MediaItems carry a MediaStore content:// URI. Scoped storage can deny direct
+        // absolute-path reads even though the granted content URI is readable, and some providers
+        // reject openAssetFileDescriptor while still supporting openInputStream. Try the granted
+        // content URI first, then a readable file fallback.
+        val directUri = song.uri.takeIf {
+            it.scheme == "content" || it.scheme == "android.resource"
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            return
+        val path = song.path?.takeIf { it.isNotBlank() }
+        // A restored queue item can lose its original request URI while still carrying the
+        // numeric MediaStore id. Recover that id only when the resolved row matches the
+        // snapshot's title or duration, so arbitrary numeric ids cannot point at another file.
+        val recoveredUri = recoverVerifiedMediaStoreUri(song, directUri)
+        val candidates = listOfNotNull(directUri, recoveredUri).distinct()
+
+        for (uri in candidates) {
+            val header = runCatching {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    AudioHeaderInspector.inspect(stream)
+                }
+            }.onFailure {
+                Log.w(TAG, "Unable to inspect source header via $uri", it)
+            }.getOrNull()
+            if (header != null) return header
         }
 
-        val usbDevices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            .filter { UsbBitPerfectPolicy.isUsbOutputDeviceType(it.type) }
-        clearUsbPreferredMixerAttributesOnUsbDevices(audioManager, mediaAttributes, usbDevices)
+        val fileCandidates = listOfNotNull(
+            path?.let(::File),
+            song.uri.takeIf { it.scheme == "file" }?.path?.let(::File)
+        ).distinct()
+        for (file in fileCandidates) {
+            if (!file.isFile || !file.canRead()) continue
+            val header = runCatching {
+                FileInputStream(file).use { AudioHeaderInspector.inspect(it, file.length()) }
+            }.onFailure {
+                Log.w(TAG, "Unable to inspect source header via ${file.absolutePath}", it)
+            }.getOrNull()
+            if (header != null) return header
+        }
+        return null
     }
 
-    private fun clearUsbPreferredMixerAttributesOnUsbDevices(
-        audioManager: AudioManager,
-        mediaAttributes: android.media.AudioAttributes,
-        devices: List<AudioDeviceInfo>
-    ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
-        devices.forEach { device ->
-            try {
-                audioManager.clearPreferredMixerAttributes(mediaAttributes, device)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to clear preferred mixer attributes for USB device", e)
-            }
+    private fun recoverVerifiedMediaStoreUri(song: Song, directUri: Uri?): Uri? {
+        val id = song.id.toLongOrNull() ?: return null
+        val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+        if (uri == directUri) return null
+
+        val snapshotTitle = song.title.trim().takeIf {
+            it.isNotBlank() && !it.equals("Unknown", ignoreCase = true)
         }
+        val snapshotDuration = song.duration.takeIf { it > 0 }
+        if (snapshotTitle == null && snapshotDuration == null) return null
+
+        return runCatching {
+            contentResolver.query(
+                uri,
+                arrayOf(MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.DURATION),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val mediaTitle = cursor.getString(0)?.trim()
+                val mediaDuration = if (cursor.isNull(1)) 0L else cursor.getLong(1)
+                val titleMatches = snapshotTitle != null &&
+                    mediaTitle != null && mediaTitle.equals(snapshotTitle, ignoreCase = true)
+                val durationMatches = snapshotDuration != null && mediaDuration > 0 &&
+                    kotlin.math.abs(mediaDuration - snapshotDuration) <= 2_000L
+                if (titleMatches || durationMatches) uri else null
+            }
+        }.onFailure {
+            Log.w(TAG, "Unable to resolve MediaStore header source for id=$id", it)
+        }.getOrNull()
     }
     
     private fun applyPlayerSettings() {
@@ -2293,7 +2584,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             return
         }
         applyUsbExclusiveRoutingPreference()
-        val isBitPerfect = appSettings.audioRoutingMode.value == "app"
+        val isBitPerfect = ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)
 
         // Apply Replay Gain settings
         rhythmPlayerEngine.applyReplayGainSettings(if (isBitPerfect) false else appSettings.replayGain.value)
@@ -2339,6 +2630,10 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 // Load and apply settings when service starts
                 applyPlayerSettings()
                 scheduleIdleShutdownIfNeeded()
+            }
+            ACTION_REFRESH_AUDIO_OUTPUT -> {
+                Log.d(TAG, "Refreshing USB professional audio output state")
+                applyUsbExclusiveRoutingPreference(forceSinkRetry = true)
             }
             ACTION_START_SLEEP_TIMER -> {
                 val durationMs = intent.getLongExtra("duration", 0L)
@@ -2578,11 +2873,66 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             serviceRef.clear()
         }
 
+        private fun rememberCurrentSource() {
+            serviceRef.get()?.rememberProfessionalSource(currentMediaItem)
+        }
+
+        override fun setMediaItems(mediaItems: MutableList<MediaItem>) {
+            serviceRef.get()?.rememberProfessionalSource(mediaItems.firstOrNull())
+            super.setMediaItems(mediaItems)
+            rememberCurrentSource()
+        }
+
+        override fun setMediaItems(mediaItems: MutableList<MediaItem>, resetPosition: Boolean) {
+            serviceRef.get()?.rememberProfessionalSource(mediaItems.firstOrNull())
+            super.setMediaItems(mediaItems, resetPosition)
+            rememberCurrentSource()
+        }
+
+        override fun setMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) {
+            serviceRef.get()?.rememberProfessionalSource(
+                mediaItems.getOrNull(startIndex) ?: mediaItems.firstOrNull()
+            )
+            super.setMediaItems(mediaItems, startIndex, startPositionMs)
+            rememberCurrentSource()
+        }
+
+        override fun setMediaItem(mediaItem: MediaItem) {
+            serviceRef.get()?.rememberProfessionalSource(mediaItem)
+            super.setMediaItem(mediaItem)
+        }
+
+        override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) {
+            serviceRef.get()?.rememberProfessionalSource(mediaItem)
+            super.setMediaItem(mediaItem, startPositionMs)
+        }
+
+        override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) {
+            serviceRef.get()?.rememberProfessionalSource(mediaItem)
+            super.setMediaItem(mediaItem, resetPosition)
+        }
+
+        override fun clearMediaItems() {
+            serviceRef.get()?.rememberProfessionalSource(null)
+            super.clearMediaItems()
+        }
+
+        override fun prepare() {
+            rememberCurrentSource()
+            super.prepare()
+        }
+
+        override fun play() {
+            rememberCurrentSource()
+            super.play()
+        }
+
         override fun seekToNext() {
             val service = serviceRef.get()
             if (service == null || !service.skipWithCrossfade(toNext = true)) {
                 super.seekToNext()
             }
+            rememberCurrentSource()
         }
 
         override fun seekToNextMediaItem() {
@@ -2590,6 +2940,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             if (service == null || !service.skipWithCrossfade(toNext = true)) {
                 super.seekToNextMediaItem()
             }
+            rememberCurrentSource()
         }
 
         override fun seekToPrevious() {
@@ -2600,6 +2951,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             } else if (!service.skipWithCrossfade(toNext = false)) {
                 super.seekToPreviousMediaItem()
             }
+            rememberCurrentSource()
         }
 
         override fun seekToPreviousMediaItem() = seekToPrevious()
@@ -2612,6 +2964,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 }
             }
             super.seekToDefaultPosition(mediaItemIndex)
+            rememberCurrentSource()
         }
 
         override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
@@ -2622,10 +2975,12 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 }
             }
             super.seekTo(mediaItemIndex, positionMs)
+            rememberCurrentSource()
         }
     }
 
     private fun wrapPlayer(rawPlayer: Player): Player {
+        rememberProfessionalSource(rawPlayer.currentMediaItem)
         forwardingPlayerRef?.detach()
         return ServiceForwardingPlayer(rawPlayer, java.lang.ref.WeakReference(this)).also {
             forwardingPlayerRef = it
@@ -2755,7 +3110,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
     }
 
     private fun isCrossfadeBlockedByRouting(): Boolean {
-        if (appSettings.audioRoutingMode.value == "app") return true
+        if (ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)) return true
         if (!appSettings.batterySaverEnabled.value) return false
         return when (appSettings.batterySaverMode.value) {
             "auto" -> true
@@ -2888,14 +3243,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val mediaAttributes = android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build()
-            clearUsbPreferredMixerAttributes(audioManager, mediaAttributes)
-        }
+        audioOutputCoordinator?.release()
         
         // Unregister BroadcastReceiver
         try {
@@ -3037,12 +3385,20 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 when (customCommand.customAction) {
                     "UPDATE_LYRICS_DATA" -> {
                         val payload = NotificationActionHelper.parseLyricsDataBundle(args)
-                        currentLyricTexts = payload.texts
-                        currentLyricTranslations = payload.translations
-                        currentLyricRomanizations = payload.romanizations
-                        currentLyricTimestamps = payload.timestamps
-                        currentPlainLyricsLines = payload.plainLyricsLines
+                        rawSourceLyricTexts = payload.texts
+                        rawSourceLyricTranslations = payload.translations
+                        rawSourceLyricRomanizations = payload.romanizations
+                        rawSourceLyricTimestamps = payload.timestamps
+                        rawSourcePlainLyricsLines = payload.plainLyricsLines
+                        currentRawLyricIndex = -1
                         currentLyricIndex = -1
+                        val rules = LyricsDisplaySettings.getInstance(applicationContext).rules.value
+                        applyLyricDisplayRules(rules)
+                        currentPlainLyricsLines = LyricsDisplayPipeline
+                            .filterPlainText(rawSourcePlainLyricsLines.joinToString("\n"), rules)
+                            .lineSequence()
+                            .filter { it.isNotBlank() }
+                            .toList()
                         chromahub.rhythm.app.infrastructure.widget.glance.GlanceWidgetUpdater.updateLyrics(this@MediaPlaybackService, getProcessedLyricTexts(), -1)
                         SessionResult(SessionResult.RESULT_SUCCESS)
                     }
@@ -3050,13 +3406,21 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                     "UPDATE_ACTIVE_LYRIC" -> {
                         val lyricLine = args.getString("lyric_line")
                         val lyricIndex = args.getInt("lyric_index", -1)
-                        currentLyricIndex = lyricIndex
+                        val rules = LyricsDisplaySettings.getInstance(applicationContext).rules.value
+                        currentRawLyricIndex = lyricIndex
+                        currentLyricIndex = if (lyricIndex in rawToDisplayLyricIndex.indices) {
+                            rawToDisplayLyricIndex[lyricIndex]
+                        } else {
+                            -1
+                        }
                         
                         // Update widgets
-                        chromahub.rhythm.app.infrastructure.widget.glance.GlanceWidgetUpdater.updateLyrics(this@MediaPlaybackService, getProcessedLyricTexts(), lyricIndex)
+                        chromahub.rhythm.app.infrastructure.widget.glance.GlanceWidgetUpdater.updateLyrics(this@MediaPlaybackService, getProcessedLyricTexts(), currentLyricIndex)
 
+                        // Status bar / Bluetooth current line goes through the same display pipeline.
+                        val displayLyricLine = displayedActiveLyricLine(lyricLine, lyricIndex, rules)
                         statusBarLyricController?.updateLyric(
-                            line = lyricLine,
+                            line = displayLyricLine,
                             enabled = appSettings.uiPrefs.statusBarTickerEnabled.value,
                             isPlaying = player.isPlaying
                         )
@@ -3074,7 +3438,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                                         queueSize = player.mediaItemCount,
                                         queuePosition = player.currentMediaItemIndex,
                                         bluetoothLyricsMode = true,
-                                        currentLyricLine = lyricLine
+                                        currentLyricLine = displayLyricLine
                                     )
                                 }
                             }
@@ -3379,6 +3743,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         super.onMediaItemTransition(mediaItem, reason)
+        rememberProfessionalSource(mediaItem)
         val transitionMediaId = mediaItem?.mediaId
         if (
             QueueTimelinePolicy.shouldIgnoreMetadataOnlyTransition(
@@ -3426,6 +3791,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
     }
     
     private fun handleActiveTrackChanged(mediaItem: MediaItem?, reason: Int) {
+        rememberProfessionalSource(mediaItem)
         val transitionMediaId = mediaItem?.mediaId
 
         rhythmGuardInFlightElapsedMs = 0L
@@ -3494,6 +3860,45 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             (targetPlayer.playWhenReady &&
                 targetPlayer.playbackState != Player.STATE_ENDED &&
                 targetPlayer.playbackState != Player.STATE_IDLE)
+    }
+
+    /**
+     * Updates the playback-thread-safe source snapshot. Must only be called on the main thread.
+     */
+    private fun rememberProfessionalSource(mediaItem: MediaItem?) {
+        professionalSourceSong = mediaItem?.let(::convertMediaItemToProfessionalSource)
+    }
+
+    /**
+     * Converts a MediaItem without reading any [Player] property. This is deliberately separate
+     * from [convertMediaItemToSong], which is used on the main thread and may read player.duration.
+     */
+    private fun convertMediaItemToProfessionalSource(mediaItem: MediaItem): Song? {
+        return try {
+            val extras = mediaItem.mediaMetadata.extras
+            val canonicalTitle = extras?.getString(QueueTimelinePolicy.EXTRA_ORIGINAL_TITLE)
+            val canonicalArtist = extras?.getString(QueueTimelinePolicy.EXTRA_ORIGINAL_ARTIST)
+            val canonicalAlbum = extras?.getString(QueueTimelinePolicy.EXTRA_ORIGINAL_ALBUM)
+            Song(
+                id = mediaItem.mediaId,
+                title = canonicalTitle?.takeIf { it.isNotBlank() }
+                    ?: mediaItem.mediaMetadata.title?.toString()
+                    ?: "Unknown",
+                artist = canonicalArtist?.takeIf { it.isNotBlank() }
+                    ?: mediaItem.mediaMetadata.artist?.toString()
+                    ?: "Unknown",
+                album = canonicalAlbum?.takeIf { it.isNotBlank() }
+                    ?: mediaItem.mediaMetadata.albumTitle?.toString()
+                    ?: "",
+                uri = mediaItem.requestMetadata.mediaUri ?: Uri.EMPTY,
+                artworkUri = mediaItem.mediaMetadata.artworkUri,
+                duration = mediaItem.mediaMetadata.durationMs?.takeIf { it > 0 } ?: 0L,
+                albumArtist = mediaItem.mediaMetadata.albumArtist?.toString()
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Error converting MediaItem to professional source snapshot", e)
+            null
+        }
     }
 
     /**
@@ -3586,20 +3991,11 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             val isUsb = usbDevice != null
             val isWired = wiredDevice != null && !isBt && !isUsb
 
-            val usbRoutingRequested = appSettings.audioRoutingMode.value == "app"
-            val usbBitPerfectStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                BitPerfectUsbAudioOutputProvider.activeStatus.value
-            } else {
-                null
-            }
-            val trackRateForVerify = engineFormat?.sampleRate?.takeIf { it > 0 } ?: song?.sampleRate ?: 0
-            val isBitPerfect = UsbBitPerfectPolicy.resolveVerifiedBitPerfectState(
-                sdkInt = Build.VERSION.SDK_INT,
-                bitPerfectRoutingRequested = usbRoutingRequested,
-                isUsbOutput = isUsb,
-                activeUsbSampleRateHz = usbBitPerfectStatus?.sampleRateHz,
-                trackSampleRateHz = trackRateForVerify
-            )
+            val audioOutputState = _audioOutputState.value
+            val usbRoutingRequested = ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)
+            // Only the coordinator's accepted profile may drive the bit-perfect report.
+            val isBitPerfect = ProfessionalAudioPolicy.isBitPerfectProfileAccepted(audioOutputState)
+            val acceptedProfile = audioOutputState.acceptedProfile.takeIf { isBitPerfect }
 
             val outputDeviceType: String
             val outputDeviceName: String
@@ -3610,7 +4006,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                         usbRoutingRequested -> "USB Audio Device (Mixer Fallback)"
                         else -> "USB Audio Device"
                     }
-                    val devName = usbBitPerfectStatus?.deviceName?.takeIf { it.isNotBlank() }
+                    val devName = audioOutputState.usbDevice?.name?.takeIf { it.isNotBlank() }
                         ?: usbDevice.productName?.toString()?.takeIf { it.isNotBlank() }
                     outputDeviceName = devName ?: getString(chromahub.rhythm.app.R.string.quality_device_usb)
                 }
@@ -3641,16 +4037,16 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             val sourceChannels = (song?.channels ?: 2).takeIf { it > 0 }
                 ?: (engineFormat?.channelCount ?: 2)
 
-            val decodedSampleRate = usbBitPerfectStatus?.sampleRateHz?.takeIf { isBitPerfect && it > 0 }
+            val decodedSampleRate = acceptedProfile?.sampleRateHz?.takeIf { isBitPerfect && it > 0 }
                 ?: engineFormat?.sampleRate
                 ?: sourceSampleRate
-            val decodedChannels = usbBitPerfectStatus?.channelCount?.takeIf { isBitPerfect && it > 0 }
+            val decodedChannels = acceptedProfile?.channelCount?.takeIf { isBitPerfect && it > 0 }
                 ?: engineFormat?.channelCount
                 ?: sourceChannels
             val decodedMime = engineFormat?.sampleMimeType.orEmpty()
             val decodedBitrate = if (engineFormat != null && engineFormat.bitrate > 0) engineFormat.bitrate / 1000 else sourceBitrate
-            val effectiveEncoding = if (isBitPerfect && usbBitPerfectStatus != null) {
-                usbBitPerfectStatus.encoding
+            val effectiveEncoding = if (isBitPerfect && acceptedProfile != null) {
+                acceptedProfile.encoding.media3Encoding
             } else {
                 engineFormat?.pcmEncoding ?: C.ENCODING_INVALID
             }
@@ -3677,9 +4073,14 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             when {
                 isBitPerfect -> {
                     isResampled = false
-                    resamplingDesc = "Bit-Perfect direct pipeline (Android HAL bypass, no resampling)"
+                    resamplingDesc = acceptedProfile?.let {
+                        "USB mixer accepted ${PlaybackQualityInfo.formatSampleRate(it.sampleRateHz)} / " +
+                            "${it.bitDepth}-bit / ${it.channelCount}ch ${it.encoding.name} " +
+                            "(system profile report; not end-to-end bit-identity proof)"
+                    } ?: "USB mixer accepted the bit-perfect profile (system report only)"
                 }
-                isUsb && usbRoutingRequested && sourceSampleRate > 0 && sourceSampleRate != nativeHalSampleRate -> {
+                isUsb && usbRoutingRequested && audioOutputState.fallbackReason != FallbackReason.ANDROID_TOO_OLD &&
+                    sourceSampleRate > 0 && sourceSampleRate != nativeHalSampleRate -> {
                     isResampled = true
                     resamplingDesc = getString(chromahub.rhythm.app.R.string.quality_resample_usb, PlaybackQualityInfo.formatSampleRate(nativeHalSampleRate), PlaybackQualityInfo.formatSampleRate(sourceSampleRate))
                 }
@@ -3715,11 +4116,18 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 isBitPerfect -> {
                     getString(chromahub.rhythm.app.R.string.quality_direct)
                 }
-                isUsb && usbRoutingRequested -> {
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        getString(chromahub.rhythm.app.R.string.quality_mixer_old)
-                    } else {
-                        getString(chromahub.rhythm.app.R.string.quality_mixer_missing)
+                usbRoutingRequested -> {
+                    when (audioOutputState.readiness) {
+                        BitPerfectReadiness.UNSUPPORTED -> getString(chromahub.rhythm.app.R.string.quality_mixer_old)
+                        BitPerfectReadiness.WAITING_FOR_USB -> getString(chromahub.rhythm.app.R.string.quality_usb_waiting)
+                        BitPerfectReadiness.UNKNOWN -> getString(chromahub.rhythm.app.R.string.quality_usb_unknown)
+                        BitPerfectReadiness.FALLBACK -> getString(
+                            chromahub.rhythm.app.R.string.quality_usb_fallback,
+                            audioOutputState.fallbackReason.label
+                        )
+                        BitPerfectReadiness.PROFILE_REQUESTED -> getString(
+                            chromahub.rhythm.app.R.string.quality_usb_profile_unverified
+                        )
                     }
                 }
                 isBt -> {
@@ -3775,6 +4183,16 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 isResampled = isResampled,
                 resamplingDescription = resamplingDesc,
                 isBitPerfect = isBitPerfect,
+                bitPerfectReadiness = audioOutputState.readiness,
+                audioFallbackReason = audioOutputState.fallbackReason,
+                effectiveOutputSummary = acceptedProfile?.let {
+                    "${PlaybackQualityInfo.formatSampleRate(it.sampleRateHz)} / ${it.bitDepth}-bit / " +
+                        "${it.channelCount}ch ${it.encoding.name}"
+                } ?: audioOutputState.effectiveOutput?.let {
+                    "${PlaybackQualityInfo.formatSampleRate(it.sampleRateHz)} / ${it.bitDepth}-bit / " +
+                        "${it.channelCount}ch ${it.encoding.name}"
+                },
+                strictProcessingBypassed = usbRoutingRequested,
                 isLossless = detectedQuality.isLossless,
                 isHiRes = detectedQuality.isHiRes,
                 isDolby = detectedQuality.isDolby,
@@ -4189,7 +4607,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         target: chromahub.rhythm.app.infrastructure.audio.peq.RhythmParametricEqAudioProcessor? = rhythmParametricEqProcessor
     ) {
         val peq = target ?: return
-        val bitPerfect = appSettings.audioRoutingMode.value == "app"
+        val bitPerfect = ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)
         val useDoublePeq = appSettings.presetsPrefs.doublePrecisionPeqEnabled.value
         val eqEnabled = appSettings.equalizerEnabled.value && !bitPerfect && useDoublePeq
         val storedPeq = chromahub.rhythm.app.infrastructure.audio.peq.PeqSettings.fromJson(
@@ -4428,7 +4846,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
 
     private fun syncRhythmProcessorsFromSettings() {
         try {
-            if (appSettings.audioRoutingMode.value == "app") {
+            if (ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)) {
                 rhythmBassBoostProcessor?.setEnabled(false)
                 rhythmSpatializationProcessor?.setEnabled(false)
                 rhythmMonoAudioProcessor?.setEnabled(false)
@@ -4513,7 +4931,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
     }
 
     fun setEqualizerEnabled(enabled: Boolean) {
-        if (enabled && appSettings.audioRoutingMode.value == "app") {
+        if (enabled && ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)) {
             Log.i(TAG, "Cannot enable equalizer: Bit-Perfect mode is active")
             return
         }
@@ -4650,7 +5068,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             initializeRhythmProcessors()
         }
         
-        val actualEnabled = if (appSettings.audioRoutingMode.value == "app") false else enabled
+        val actualEnabled = if (ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)) false else enabled
         rhythmBassBoostProcessor?.setEnabled(actualEnabled)
         Log.d(TAG, "Rhythm bass boost enabled: $actualEnabled (applies to next audio buffer)")
         if (::rhythmPlayerEngine.isInitialized) {
@@ -4681,7 +5099,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             initializeRhythmProcessors()
         }
         
-        val actualEnabled = if (appSettings.audioRoutingMode.value == "app") false else enabled
+        val actualEnabled = if (ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)) false else enabled
         rhythmSpatializationProcessor?.setEnabled(actualEnabled)
         virtualizerStrength = if (actualEnabled) virtualizerStrength else 0
         Log.d(TAG, "Rhythm spatialization enabled: $actualEnabled (applies to next audio buffer)")
@@ -4723,7 +5141,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             initializeRhythmProcessors()
         }
         
-        val actualEnabled = if (appSettings.audioRoutingMode.value == "app") false else enabled
+        val actualEnabled = if (ProfessionalAudioPolicy.isStrictMode(appSettings.audioRoutingMode.value)) false else enabled
         rhythmMonoAudioProcessor?.setEnabled(actualEnabled)
         Log.d(TAG, "Rhythm mono audio enabled: $actualEnabled (applies to next audio buffer)")
         if (::rhythmPlayerEngine.isInitialized) {

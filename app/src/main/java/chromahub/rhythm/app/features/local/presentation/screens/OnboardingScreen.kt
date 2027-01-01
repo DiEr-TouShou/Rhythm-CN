@@ -147,6 +147,7 @@ import android.provider.DocumentsContract
 import android.util.Log
 import java.io.File
 import chromahub.rhythm.app.util.StoragePathUtils
+import chromahub.rhythm.app.infrastructure.audio.cue.CueLibraryRegistry
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import chromahub.rhythm.app.R
@@ -6515,7 +6516,8 @@ fun EnhancedMediaScanContent(
                     val fullPath = StoragePathUtils.getPathFromTreeUri(context, uri)
                     if (!fullPath.isNullOrBlank()) {
                         val folderName = File(fullPath).name.ifEmpty { fullPath }
-                        if (isBlacklistMode) {
+                        val mode = appSettings.mediaScanMode.value
+                        if (mode == MediaScanMode.BLACKLIST) {
                             appSettings.addFolderToBlacklist(fullPath)
                             Toast.makeText(
                                 context,
@@ -6524,6 +6526,10 @@ fun EnhancedMediaScanContent(
                             ).show()
                         } else {
                             appSettings.addFolderToWhitelist(fullPath)
+                            // Remember the SAF tree as well: on Android 11+ a raw
+                            // /storage path is not readable with java.io.File, and CUE
+                            // discovery needs the persisted DocumentsContract grant.
+                            CueLibraryRegistry.addTreeUri(context, uri)
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.folder_whitelisted_success, folderName),

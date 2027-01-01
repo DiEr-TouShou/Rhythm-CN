@@ -22,9 +22,7 @@ import chromahub.rhythm.app.infrastructure.audio.StreamHealthTracker
 import chromahub.rhythm.app.infrastructure.audio.codec.AiffMedia3Extractor
 import chromahub.rhythm.app.infrastructure.audio.dsp.SampleRateCapAudioProcessor
 import chromahub.rhythm.app.infrastructure.audio.dsp.SurroundDownmixAudioProcessor
-import chromahub.rhythm.app.infrastructure.audio.usb.MixerFormat
 import chromahub.rhythm.app.infrastructure.audio.usb.PostAmpAudioOutputProvider
-import chromahub.rhythm.app.infrastructure.audio.usb.selectBitPerfectMixerFormat
 import chromahub.rhythm.app.infrastructure.service.player.AudioDecoderPolicy
 import chromahub.rhythm.app.infrastructure.service.player.SafeSilenceSkippingAudioProcessor
 import chromahub.rhythm.app.infrastructure.service.player.replaygain.ReplayGainUtil
@@ -42,18 +40,6 @@ import kotlin.math.sin
 
 @androidx.media3.common.util.UnstableApi
 class AudioOutputAndCodecTest {
-
-    @Test
-    fun selectBitPerfectMixerFormatMatchesOrWidensLosslessly() {
-        val offered = listOf(
-            MixerFormat(C.ENCODING_PCM_16BIT, 44100, 2, bitPerfect = false),
-            MixerFormat(C.ENCODING_PCM_24BIT, 96000, 2, bitPerfect = true),
-            MixerFormat(C.ENCODING_PCM_32BIT, 96000, 2, bitPerfect = true)
-        )
-        // Float32 at 96kHz should pick 24-bit integer bit-perfect mixer before 32-bit
-        assertEquals(1, selectBitPerfectMixerFormat(offered, 96000, 2, C.ENCODING_PCM_FLOAT))
-        assertEquals(-1, selectBitPerfectMixerFormat(offered, 48000, 2, C.ENCODING_PCM_16BIT))
-    }
 
     @Test
     fun surroundDownmixReduces51ChannelAudioToStereoWithCenterWeight() {

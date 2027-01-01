@@ -96,13 +96,21 @@ class UsbBitPerfectPolicyTest {
     }
 
     @Test
-    fun resolveEffectiveFloatOutputForEngine_preservesHighResPcmInBitPerfectMode() {
-        assertTrue(
+    fun resolveEffectiveFloatOutputForEngine_bypassesFloatInBitPerfectMode() {
+        assertFalse(
             UsbBitPerfectPolicy.resolveEffectiveFloatOutputForEngine(
                 floatSettingEnabled = false,
                 hiFiSupported = true,
                 isBitPerfectRouting = true,
                 requires16BitOnly = true
+            )
+        )
+        assertFalse(
+            UsbBitPerfectPolicy.resolveEffectiveFloatOutputForEngine(
+                floatSettingEnabled = true,
+                hiFiSupported = true,
+                isBitPerfectRouting = true,
+                requires16BitOnly = false
             )
         )
         assertFalse(

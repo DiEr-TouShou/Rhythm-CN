@@ -36,7 +36,11 @@ data class AudioPipelineTelemetry(
     val channelCount: Int = 0,
     val floatOutputEnabled: Boolean = false,
     val fallbackActive: Boolean = false,
-    val bitPerfectMode: Boolean = false
+    /**
+     * Whether the selected routing mode keeps strict DSP bypass enabled. This does not mean
+     * Android accepted a bit-perfect mixer profile; that state lives in AudioOutputCoordinator.
+     */
+    val strictBypassMode: Boolean = false
 )
 
 /**
@@ -51,6 +55,7 @@ class RhythmAudioSinkCoordinator(
     private val fallbackSink: AudioSink? = null,
     private val replayGainProcessor: ReplayGainAudioProcessor? = null,
     private val isBitPerfectActive: () -> Boolean = { false },
+    private val preferIntegerFallback: () -> Boolean = { false },
     private val onTelemetryChanged: ((AudioPipelineTelemetry) -> Unit)? = null
 ) : ForwardingAudioSink(primarySink) {
 
@@ -71,6 +76,20 @@ class RhythmAudioSinkCoordinator(
         val inputFormat = audioSinkConfig.format
         replayGainProcessor?.setRootFormat(inputFormat)
         usingFallback = false
+        // A player built while float/high-rate output was enabled has a float primary sink. Strict
+        // professional output must not keep feeding float PCM to that sink after a live mode switch;
+        // choose the deliberately built integer fallback before the strict provider sees the format.
+        if (fallbackSink != null && preferIntegerFallback()) {
+            usingFallback = true
+            try {
+                fallbackSink.configure(audioSinkConfig)
+                publishTelemetry(inputFormat, fallback = true)
+                return
+            } catch (e: AudioSink.ConfigurationException) {
+                usingFallback = false
+                throw e
+            }
+        }
         try {
             primarySink.configure(audioSinkConfig)
             publishTelemetry(inputFormat, fallback = false)
@@ -90,19 +109,23 @@ class RhythmAudioSinkCoordinator(
     private fun publishTelemetry(inputFormat: Format, fallback: Boolean) {
         val next = AudioPipelineTelemetry(
             inputEncoding = inputFormat.pcmEncoding,
-            outputEncoding = if (fallback) C.ENCODING_PCM_16BIT else inputFormat.pcmEncoding,
+            outputEncoding = if (fallback && inputFormat.pcmEncoding == C.ENCODING_PCM_FLOAT) {
+                C.ENCODING_PCM_16BIT
+            } else {
+                inputFormat.pcmEncoding
+            },
             sampleRateHz = inputFormat.sampleRate,
             channelCount = inputFormat.channelCount,
             floatOutputEnabled = !fallback && inputFormat.pcmEncoding == C.ENCODING_PCM_FLOAT,
             fallbackActive = fallback,
-            bitPerfectMode = isBitPerfectActive()
+            strictBypassMode = isBitPerfectActive()
         )
         telemetry = next
         Log.d(
             TAG,
             "Sink configured: inEnc=${inputFormat.pcmEncoding} outEnc=${next.outputEncoding} " +
                 "rate=${inputFormat.sampleRate} ch=${inputFormat.channelCount} fallback=$fallback " +
-                "float=${next.floatOutputEnabled} bitPerfect=${next.bitPerfectMode}"
+                "float=${next.floatOutputEnabled} strictBypass=${next.strictBypassMode}"
         )
         onTelemetryChanged?.invoke(next)
     }

@@ -9,8 +9,12 @@ import androidx.media3.common.Player
 import chromahub.rhythm.app.shared.data.model.LyricsData
 import chromahub.rhythm.app.shared.presentation.components.lyrics.LyricsSyncEngine
 import chromahub.rhythm.app.shared.presentation.components.lyrics.SyncLine
+import chromahub.rhythm.app.util.LyricsDisplayPipeline
+import chromahub.rhythm.app.util.LyricsDisplayRules
+import chromahub.rhythm.app.util.LyricsDisplaySettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collect
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -78,6 +82,9 @@ internal class DesktopLyrics(
     private var source: LyricsData? = null
     private var lines = emptyList<SyncLine>()
     private var parsing: Job? = null
+    private var rulesJob: Job? = null
+    private val displaySettings = LyricsDisplaySettings.getInstance(context.applicationContext)
+    private var displayRules: LyricsDisplayRules = displaySettings.rules.value
 
     fun submit(id: String, data: LyricsData?) {
         if (songId == id && source == data) return
@@ -93,18 +100,30 @@ internal class DesktopLyrics(
         if (!relayOn() && !overlayOn()) return
         parsing = scope.launch {
             lines = withContext(Dispatchers.Default) {
-                runCatching { DesktopTimeline.parse(data) }.getOrDefault(emptyList())
+                runCatching { DesktopTimeline.parse(data, displayRules) }.getOrDefault(emptyList())
             }
         }
     }
 
     fun start() {
         prefs.registerOnSharedPreferenceChangeListener(this)
+        // Reparse the overlay/status-bar lyrics whenever the display rules change.
+        rulesJob = scope.launch {
+            displaySettings.rules.collect { rules ->
+                displayRules = rules
+                if (source != null) {
+                    lines = emptyList()
+                    parseSource()
+                }
+            }
+        }
         refresh()
     }
 
     fun stop() {
         parsing?.cancel()
+        rulesJob?.cancel()
+        rulesJob = null
         prefs.unregisterOnSharedPreferenceChangeListener(this)
         relay?.cancel()
         relay = null
@@ -274,7 +293,12 @@ internal class DesktopLyrics(
                     current.show(text, travel, cursor)
                     val secondary = line?.translation?.takeIf { showTranslation() && it.isNotBlank() }
                         ?: following?.text
-                        ?: if (matched && timeline.isEmpty()) source?.plainLyrics?.substringBefore('\n').orEmpty() else ""
+                        ?: if (matched && timeline.isEmpty()) {
+                            LyricsDisplayPipeline.filterPlainText(source?.plainLyrics.orEmpty(), displayRules)
+                                .lineSequence()
+                                .firstOrNull { it.isNotBlank() }
+                                .orEmpty()
+                        } else ""
                     next.show(secondary, progress)
                     next.visibility = if (secondary.isBlank()) View.GONE else View.VISIBLE
                     if (panel == null) {

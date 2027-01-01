@@ -47,6 +47,24 @@ class TransitionSchedulingPolicyTest {
     }
 
     @Test
+    fun shouldSchedule_yieldsToTrackGapRule() {
+        assertFalse(
+            TransitionSchedulingPolicy.shouldSchedule(
+                isPlaying = true,
+                crossfadeEnabled = true,
+                hasTrackGap = true
+            )
+        )
+        assertTrue(
+            TransitionSchedulingPolicy.shouldSchedule(
+                isPlaying = true,
+                crossfadeEnabled = true,
+                hasTrackGap = false
+            )
+        )
+    }
+
+    @Test
     fun shouldKeepPolling_exitsImmediatelyWhenPausedEvenBeforeTransitionPoint() {
         assertTrue(
             TransitionSchedulingPolicy.shouldKeepPolling(

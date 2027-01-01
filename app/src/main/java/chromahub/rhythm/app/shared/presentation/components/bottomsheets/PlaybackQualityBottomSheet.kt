@@ -274,7 +274,7 @@ fun PlaybackQualityBottomSheet(
             val sampleRateCapHz by appSettings.playbackPrefs.sampleRateCapHz.collectAsState()
             val surroundDownmix by appSettings.playbackPrefs.surroundDownmixEnabled.collectAsState()
             val audioRoutingMode by appSettings.audioRoutingMode.collectAsState()
-            val bitPerfectRouting = audioRoutingMode == "app"
+            val bitPerfectRouting = chromahub.rhythm.app.infrastructure.audio.output.ProfessionalAudioPolicy.isStrictMode(audioRoutingMode)
             val equalizerEnabled by appSettings.equalizerEnabled.collectAsState()
             val floatEnabled by appSettings.audioEngineFloatOutput.collectAsState()
             val speed by appSettings.playbackSpeed.collectAsState()
@@ -345,7 +345,8 @@ fun PlaybackQualityBottomSheet(
                 }
                 val viperConfig by viperRepo.configFlow.collectAsState()
                 val streamHealth by chromahub.rhythm.app.infrastructure.service.MediaPlaybackService.streamHealthSnapshot.collectAsState()
-                val report = remember(quality, sampleRateCapHz, surroundDownmix, bitPerfectRouting, equalizerEnabled, floatEnabled, speed, viperConfig.masterEnabled, streamHealth) {
+                val audioOutputState by chromahub.rhythm.app.infrastructure.service.MediaPlaybackService.audioOutputState.collectAsState()
+                val report = remember(quality, sampleRateCapHz, surroundDownmix, bitPerfectRouting, equalizerEnabled, floatEnabled, speed, viperConfig.masterEnabled, streamHealth, audioOutputState) {
                     chromahub.rhythm.app.infrastructure.audio.SignalPathEvaluator.evaluate(
                         chromahub.rhythm.app.infrastructure.audio.SignalPathInput(
                             sourceCodec = quality.sourceCodec,
@@ -367,7 +368,8 @@ fun PlaybackQualityBottomSheet(
                             surroundDownmixActive = surroundDownmix && quality.sourceChannels > 2,
                             floatPipelineActive = floatEnabled,
                             driftPpm = streamHealth.driftPpm,
-                            glitchCount = streamHealth.glitchCount
+                            glitchCount = streamHealth.glitchCount,
+                            audioOutputState = audioOutputState
                         )
                     )
                 }

@@ -29,6 +29,7 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.Standard
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.groupedBottomSheetItemShape
 import chromahub.rhythm.app.shared.presentation.components.icons.Icon
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
+import chromahub.rhythm.app.infrastructure.audio.output.AudioOutputMode
 import chromahub.rhythm.app.util.HapticType
 import chromahub.rhythm.app.util.HapticUtils
 
@@ -78,17 +79,17 @@ fun AudioRoutingDialog(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val routingOptions = listOf(
-                    "default" to Triple(
+                    AudioOutputMode.SYSTEM_DEFAULT to Triple(
                         context.getString(R.string.audio_routing_default),
                         context.getString(R.string.audio_routing_default_desc),
                         RhythmIcons.Devices.Speaker
                     ),
-                    "app" to Triple(
+                    AudioOutputMode.USB_BIT_PERFECT to Triple(
                         context.getString(R.string.audio_routing_app),
                         context.getString(R.string.audio_routing_app_desc),
                         RhythmIcons.Devices.Usb
                     ),
-                    "system" to Triple(
+                    AudioOutputMode.SYSTEM_FORCED to Triple(
                         context.getString(R.string.audio_routing_system),
                         context.getString(R.string.audio_routing_system_desc),
                         RhythmIcons.Devices.Headphones

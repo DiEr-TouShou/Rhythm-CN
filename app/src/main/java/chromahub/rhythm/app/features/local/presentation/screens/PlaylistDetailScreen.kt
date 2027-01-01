@@ -112,6 +112,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import chromahub.rhythm.app.features.local.presentation.viewmodel.MusicViewModel
+import chromahub.rhythm.app.features.local.data.database.RhythmDatabase
+import chromahub.rhythm.app.features.local.data.playlist.PlaylistRepairManager
 import chromahub.rhythm.app.shared.presentation.viewmodel.rememberMusicViewModel
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SongPickerBottomSheet
 import androidx.compose.foundation.verticalScroll
@@ -167,6 +169,7 @@ import chromahub.rhythm.app.shared.presentation.components.player.formatDuration
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SongOverflowBottomSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SongInfoBottomSheet
 import kotlinx.coroutines.delay // Import delay
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
@@ -243,6 +246,7 @@ fun PlaylistDetailScreen(
     onGoToAlbum: (Song) -> Unit = {},
     onGoToArtist: (Song) -> Unit = {},
     onShare: (Song) -> Unit = {},
+    onOpenPlaylistRepair: (() -> Unit)? = null,
     musicViewModel: MusicViewModel = rememberMusicViewModel()
 ) {
     // Screen size detection for responsive UI
@@ -327,6 +331,37 @@ fun PlaylistDetailScreen(
     val context = LocalContext.current
     val appSettings = remember { chromahub.rhythm.app.shared.data.model.AppSettings.getInstance(context) }
     var pendingMetadataEditCompleteCallback by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+
+    // Stale (file missing / moved) playlist entries are decoupled from songs.id; their
+    // last known metadata lives in playlist_track_snapshots and is shown in the repair page.
+    val repairAppContext = context.applicationContext
+    val repairDb = remember(repairAppContext) { RhythmDatabase.getInstance(repairAppContext) }
+    val repairManager = remember(repairDb) { PlaylistRepairManager(repairDb) }
+    var staleTrackCount by remember(playlist.id) { mutableStateOf(0) }
+    LaunchedEffect(playlist.id, playlist.songs) {
+        staleTrackCount = runCatching {
+            repairManager.loadTracks(playlist.id).count { it.isStale }
+        }.getOrDefault(0)
+    }
+    fun repairAllPlaylistsFromMenu() {
+        coroutineScope.launch {
+            val result = runCatching { repairManager.repairAllPlaylists() }.getOrNull()
+            val message = if (result == null) {
+                context.getString(R.string.plrep_message_failed, "")
+            } else {
+                context.getString(
+                    R.string.plrep_message_repaired_all,
+                    result.restored + result.removedDuplicates,
+                    result.stillMissing
+                )
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            musicViewModel.reloadPlaylistsFromSettings()
+            staleTrackCount = runCatching {
+                repairManager.loadTracks(playlist.id).count { it.isStale }
+            }.getOrDefault(staleTrackCount)
+        }
+    }
     val writePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -1032,6 +1067,33 @@ fun PlaylistDetailScreen(
                             )
                         )
                     }
+                    // Stale-entry repair options (local playlists only)
+                    if (canEditPlaylist && !isStreamingPlaylist) {
+                        add(
+                            RhythmMenuItem(
+                                title = stringResource(R.string.plrep_menu_entry),
+                                icon = RhythmIcons.Refresh,
+                                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                onClick = {
+                                    showMenu = false
+                                    onOpenPlaylistRepair?.invoke()
+                                }
+                            )
+                        )
+                        add(
+                            RhythmMenuItem(
+                                title = stringResource(R.string.plrep_menu_entry_all),
+                                icon = RhythmIcons.Refresh,
+                                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                onClick = {
+                                    showMenu = false
+                                    repairAllPlaylistsFromMenu()
+                                }
+                            )
+                        )
+                    }
                     }
                     RhythmGroupedMenuContent(items = playlistMenuItems)
                 }
@@ -1139,6 +1201,18 @@ fun PlaylistDetailScreen(
                         clip = false
                     }
             ) {
+                if (canEditPlaylist && !isStreamingPlaylist && staleTrackCount > 0) {
+                    PlaylistStaleBanner(
+                        count = staleTrackCount,
+                        onOpen = {
+                            if (onOpenPlaylistRepair != null) {
+                                onOpenPlaylistRepair.invoke()
+                            } else {
+                                repairAllPlaylistsFromMenu()
+                            }
+                        }
+                    )
+                }
                 AnimatedVisibility(
                     visible = showSearchBar && !isTablet,
                     enter = expandVertically(
